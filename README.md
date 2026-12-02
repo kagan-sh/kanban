@@ -35,7 +35,7 @@ Optional: Settings → Appearance → Sidebar → pick this plugin’s ticket li
 - Done archives live threads. Reopening restores only threads Done archived, including retired environments. Manually archived threads stay archived.
 - Agent additions are proposed by default. Moves apply immediately by default; settings can require acceptance or allow moves to Done. A proposed move is refused if the ticket's description, blockers, parent or thread list changed after it was proposed; dismiss it and request a fresh one.
 - Link repositories and import open issues through **Repos…**. Search and filters use `gh`. Imports copy the body, source link and comments once; nothing writes to GitHub.
-- **Reviews** on a ticket lists the changed lines of its threads, linked repos, the pull request of the ticket's branch with check counts, and the ticket's stage history. It reads through `gh` and writes nothing.
+- **Reviews** on a ticket lists the changed lines of its threads, linked repos, the pull request of the ticket's branch with check counts, and the ticket's stage history. It reads through `gh` and writes nothing. Turn off **Show the pull request of a ticket's branch** to stop that read.
 
 ## CLI
 

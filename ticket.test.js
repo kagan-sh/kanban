@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { register } from "node:module";
 
 register(new URL("./test/support/kagan-loader.mjs", import.meta.url).href);
-const { renderTicket, refreshTicket } = await import("./ticket.js");
+const { loadTicketExtras, renderTicket, refreshTicket } = await import("./ticket.js");
 const { element } = await import("./test/support/gpui-kit.js");
 const { cx, view, ids, labels, texts, walk } = await import("./test/support/view.js");
 
@@ -113,6 +113,28 @@ test("a failed ticket reload keeps the ticket open and shows the error", async (
   await refreshTicket(v);
   assert.equal(v.ticketId, "tkt_missing");
   assert.match(v.error, /Couldn't read #tkt_missing/);
+});
+
+test("pull request reads stop when the person turns them off", async () => {
+  const host = await import("./test/support/kagan-host.js");
+  const proc = await import("./test/support/kagan-process.js");
+  const store = await import("./store.js");
+  const t = detail({ links: [], threads: [] });
+  const v = fake(t);
+  await store.ready();
+  await store.linkRepo("prj_1", "owner/name");
+  proc.reset();
+  host.state.values.showPullRequests = false;
+  try {
+    await loadTicketExtras(v, t);
+    assert.deepEqual(proc.state.calls, []);
+    assert.deepEqual(v.pulls, []);
+  } finally {
+    host.state.values.showPullRequests = undefined;
+  }
+  proc.reset();
+  await loadTicketExtras(v, t);
+  assert.equal(proc.state.calls.filter(call => call.program === "gh").length, 1, "the default reads the pull request through gh");
 });
 
 test("a stage history time reads as a short date and a 24-hour time", async () => {

@@ -56,7 +56,9 @@ export async function loadTicketExtras(view, ticket) {
     });
     view.seenAt = since;
   }
-  const pulse = await github.pullRequests(ticket).catch((error) => ({ pulls: [], error: String(error) }));
+  const pulse = host.settings().showPullRequests === false
+    ? { pulls: [], error: null }
+    : await github.pullRequests(ticket).catch((error) => ({ pulls: [], error: String(error) }));
   view.pulls = pulse.pulls;
   view.pullsError = pulse.error;
   view.ticketRepos = await store.listRepos(ticket.projectId);
