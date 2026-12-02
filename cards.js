@@ -118,17 +118,17 @@ function cardThreads(view, t, cx) {
   return list;
 }
 
-/** The card's title, left-aligned and wrapping across the card as bb's does. */
+/** The card's title, left-aligned and wrapping across the card. */
 function cardTitle(t, colors) {
   return div().w_full().pr(28).whitespace_normal().text_size(14).text_color(colors.foreground).child(t.title);
 }
 
-/** bb opens the ticket from anywhere on the card; its own buttons keep their clicks. */
+/** The whole card opens the ticket; its own buttons keep their clicks. */
 function opensOnClick(card, view, t) {
   return card.cursor_pointer().on_click((_event, cx) => view.openTicket(t.id, cx));
 }
 
-/** The menu stays out of the way until the pointer is over its card, as in bb. */
+/** The menu stays out of the way until the pointer is over its card. */
 function hoverMenu(view, t, cx, open) {
   // The menu's click stops here, so opening it does not also open the ticket.
   return div().id(`card-menu:${t.id}`).absolute().top(6).right(6).when(!open, el => el.opacity(0)).group_hover("card", el => el.opacity(1))
@@ -167,7 +167,7 @@ export function renderCard(view, t, cx, colors, radius) {
   return card;
 }
 
-/** At most three lines of the description with blank lines dropped, as bb's line-clamped preview reads. */
+/** At most three lines of the description, with blank lines dropped. */
 export function cardPreview(text) {
   const lines = String(text ?? "").split("\n").map(line => line.trim()).filter(Boolean);
   return descriptionPreview(lines.slice(0, 3).join("\n") + (lines.length > 3 ? "\n…" : ""), 160);

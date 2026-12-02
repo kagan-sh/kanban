@@ -7,8 +7,10 @@ export const state = {
   sent: [],
   pasted: [],
   spawned: [],
+  unarchived: [],
   output: "",
   readError: null,
+  archiveError: null,
 };
 
 export function reset() {
@@ -17,8 +19,10 @@ export function reset() {
   state.sent.length = 0;
   state.pasted.length = 0;
   state.spawned.length = 0;
+  state.unarchived.length = 0;
   state.output = "";
   state.readError = null;
+  state.archiveError = null;
 }
 
 export function addThread(id, extra = {}) {
@@ -49,8 +53,11 @@ export async function spawn(options) {
 export async function stop(id) { await get(id); }
 export async function send(id, text) { await get(id); state.sent.push({ id, text }); }
 export async function output(id) { await get(id); return { output: state.output }; }
-export async function archive(id) { (await get(id)).archivedAt = 1; }
-export async function unarchive(id) { (await get(id)).archivedAt = null; }
+export async function archive(id) {
+  if (state.archiveError) throw state.archiveError;
+  (await get(id)).archivedAt = 1;
+}
+export async function unarchive(id) { state.unarchived.push(id); (await get(id)).archivedAt = null; }
 export async function remove(id) { state.threads.delete(id); }
 export async function setPinned(id, pinned) { (await get(id)).pinned = Boolean(pinned); }
 export async function rename(id, title) { (await get(id)).title = title; return get(id); }

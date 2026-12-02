@@ -166,6 +166,46 @@ test("Done archives live threads and only the threads it archived come back", as
   assert.equal(threads.state.threads.get("thr_b").archivedAt, 1);
 });
 
+test("a thread that cannot be archived leaves the ticket in Done, and a second move finishes it", async () => {
+  const projectId = project();
+  const t = await store.createTicket({ projectId, title: "Ship", kind: "task" });
+  threads.addThread("thr_a", { projectId });
+  threads.addThread("thr_b", { projectId });
+  await store.attach(t.id, "thr_a");
+  await store.attach(t.id, "thr_b");
+  threads.state.archiveError = new Error("the thread is busy");
+  let moved;
+  try {
+    moved = await store.moveTicket(t.id, "done");
+  } finally {
+    threads.state.archiveError = null;
+  }
+  assert.equal(moved.stage, "done");
+  assert.match(moved.warning, /could not be archived: thr_a, thr_b/);
+  const detail = await boardData.detail(t.id);
+  assert.equal(detail.stageHistory.at(-1).stage, "done");
+  assert.equal(detail.threads.length, 2, "the threads stay on the ticket");
+  assert.equal(detail.archivedByDone.length, 0);
+  await store.moveTicket(t.id, "done");
+  assert.equal(threads.state.threads.get("thr_a").archivedAt, 1);
+  assert.equal(threads.state.threads.get("thr_b").archivedAt, 1);
+  assert.equal((await boardData.detail(t.id)).archivedByDone.length, 2);
+});
+
+test("leaving Done does not unarchive a thread that is already live", async () => {
+  const projectId = project();
+  const t = await store.createTicket({ projectId, title: "Retry", kind: "task" });
+  threads.addThread("thr_live", { projectId });
+  await store.attach(t.id, "thr_live");
+  await store.moveTicket(t.id, "done");
+  // The move wrote the mark and then died before its archive, so the thread is still live.
+  threads.state.threads.get("thr_live").archivedAt = null;
+  const before = threads.state.unarchived.length;
+  await store.moveTicket(t.id, "in-progress");
+  assert.equal(threads.state.unarchived.length, before);
+  assert.equal(threads.state.threads.get("thr_live").archivedAt, null);
+});
+
 test("a failed thread read does not move a ticket or drop its thread", async () => {
   const projectId = project();
   const t = await store.createTicket({ projectId, title: "Locked", kind: "task" });

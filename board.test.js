@@ -87,3 +87,10 @@ test("a refused drop says why in a toast, where the person is looking", async ()
   assert.deepEqual(host.state.toasts, ["Can't start #1: a story needs a ## Acceptance criteria checklist."]);
   assert.equal(board.error, "", "the board's top line stays for load errors");
 });
+
+test("a Done ticket with live threads offers the retry that finishes its move", () => {
+  const done = { id: "tkt_1", projectId: "prj_1", number: 1, title: "Ship", stage: "done", description: "", kind: "task", resolution: "done", parentId: null, proposed: false, threads: [{ id: "thr_a" }], issue: null, handoff: null, blockedBy: [] };
+  const items = (ticket) => BoardPanel.prototype.menu.call(board(), ticket, context)._node.children.map(item => item.label);
+  assert.ok(items(done).includes("Move to Done again"));
+  assert.ok(!items({ ...done, threads: [] }).includes("Move to Done again"), "nothing is left to archive");
+});

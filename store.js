@@ -20,47 +20,53 @@ export function serial(fn) {
   return result;
 }
 
-// A CHECK on ADD COLUMN is refused, so new databases add the column and the
-// script checks the value. Databases that already recorded the CHECK form
-// still match that history.
-const columnChecks = {
-  "ALTER TABLE ticket ADD COLUMN kind TEXT": "ALTER TABLE ticket ADD COLUMN kind TEXT CHECK (kind IS NULL OR kind IN ('story', 'bug', 'task'))",
-  "ALTER TABLE ticket ADD COLUMN resolution TEXT NOT NULL DEFAULT 'done'": "ALTER TABLE ticket ADD COLUMN resolution TEXT NOT NULL DEFAULT 'done' CHECK (resolution IN ('done', 'wont-do'))",
-};
+/** The schema history. Append only: the host records each statement by its text at its position. */
+export const MIGRATIONS = [
+  // Fresh installs only. An older incompatible SQLite under
+  // <kagan data>/plugins/dev.kagan.kanban/data/ must be moved aside first.
+  `CREATE TABLE ticket (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, number INTEGER NOT NULL, title TEXT NOT NULL, stage TEXT NOT NULL CHECK(stage IN ('backlog','in-progress','review','done')), description TEXT NOT NULL DEFAULT '', proposed INTEGER NOT NULL DEFAULT 0, issue_repo TEXT, issue_number INTEGER, issue_url TEXT, environment_id TEXT, pending_stage TEXT, parent_id TEXT REFERENCES ticket(id) ON DELETE SET NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, UNIQUE(project_id, number))`,
+  `CREATE UNIQUE INDEX ticket_issue ON ticket(project_id, issue_repo COLLATE NOCASE, issue_number) WHERE issue_repo IS NOT NULL`,
+  `CREATE TABLE ticket_thread (thread_id TEXT PRIMARY KEY, ticket_id TEXT NOT NULL REFERENCES ticket(id) ON DELETE CASCADE, persona TEXT, archived_by_done INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE comment (id TEXT PRIMARY KEY, ticket_id TEXT NOT NULL REFERENCES ticket(id) ON DELETE CASCADE, body TEXT NOT NULL, thread_id TEXT, persona TEXT, github_login TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`,
+  `CREATE INDEX comment_ticket ON comment(ticket_id, created_at)`,
+  `CREATE TABLE handoff (ticket_id TEXT PRIMARY KEY REFERENCES ticket(id) ON DELETE CASCADE, persona TEXT, prompt TEXT NOT NULL, consolidate INTEGER NOT NULL, status TEXT NOT NULL, error TEXT, next_thread_id TEXT)`,
+  `CREATE TABLE handoff_source (ticket_id TEXT REFERENCES handoff(ticket_id) ON DELETE CASCADE, thread_id TEXT NOT NULL, baseline TEXT, queued_id TEXT, asked_at INTEGER NOT NULL, comment_id TEXT, PRIMARY KEY(ticket_id, thread_id))`,
+  `CREATE TABLE linked_repo (project_id TEXT NOT NULL, repo TEXT NOT NULL COLLATE NOCASE, PRIMARY KEY(project_id, repo))`,
+  `CREATE TABLE unlinked_repo (project_id TEXT NOT NULL, repo TEXT NOT NULL COLLATE NOCASE, PRIMARY KEY(project_id, repo))`,
+  `CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+  `ALTER TABLE ticket ADD COLUMN kind TEXT`,
+  `ALTER TABLE ticket ADD COLUMN resolution TEXT NOT NULL DEFAULT 'done'`,
+  `ALTER TABLE ticket ADD COLUMN stage_at INTEGER`,
+  `ALTER TABLE ticket ADD COLUMN rank REAL`,
+  `CREATE TABLE ticket_block (blocked_id TEXT NOT NULL REFERENCES ticket(id) ON DELETE CASCADE, blocker_id TEXT NOT NULL REFERENCES ticket(id) ON DELETE CASCADE, PRIMARY KEY (blocked_id, blocker_id))`,
+  `CREATE INDEX ticket_block_blocker ON ticket_block (blocker_id)`,
+  `CREATE TABLE board_rules (project_id TEXT PRIMARY KEY, age_warn_days INTEGER NOT NULL DEFAULT 14, wip_limit INTEGER)`,
+  `UPDATE ticket SET rank = (SELECT ordered.n FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY project_id ORDER BY proposed DESC, (pending_stage IS NOT NULL) DESC, updated_at DESC, number) AS n FROM ticket WHERE stage = 'backlog') AS ordered WHERE ordered.id = ticket.id) WHERE stage = 'backlog' AND rank IS NULL`,
+  `ALTER TABLE ticket ADD COLUMN pending_scope TEXT`,
+  // Append-only: every stage a ticket entered, so the ticket's own history survives a move.
+  `CREATE TABLE stage_history (id INTEGER PRIMARY KEY AUTOINCREMENT, ticket_id TEXT NOT NULL REFERENCES ticket(id) ON DELETE CASCADE, stage TEXT NOT NULL, resolution TEXT NOT NULL, at INTEGER NOT NULL)`,
+  `CREATE INDEX stage_history_ticket ON stage_history (ticket_id, at)`,
+  `INSERT INTO stage_history (ticket_id, stage, resolution, at) SELECT id, stage, resolution, COALESCE(stage_at, created_at) FROM ticket WHERE id NOT IN (SELECT ticket_id FROM stage_history)`,
+];
+
+// A released version edited these two statements in place, so a board that opened before the
+// edit recorded the CHECK form. repairHistory() rewrites those rows once to the current text.
+const EDITED = new Map([
+  ["ALTER TABLE ticket ADD COLUMN kind TEXT CHECK (kind IS NULL OR kind IN ('story', 'bug', 'task'))", "ALTER TABLE ticket ADD COLUMN kind TEXT"],
+  ["ALTER TABLE ticket ADD COLUMN resolution TEXT NOT NULL DEFAULT 'done' CHECK (resolution IN ('done', 'wont-do'))", "ALTER TABLE ticket ADD COLUMN resolution TEXT NOT NULL DEFAULT 'done'"],
+]);
+
+async function repairHistory() {
+  const rows = await query("SELECT position, sql FROM _kagan_migrations", []).catch(() => []);
+  for (const row of rows) {
+    const sql = EDITED.get(String(row.sql));
+    if (sql) await run("UPDATE _kagan_migrations SET sql = ? WHERE position = ?", [sql, row.position]);
+  }
+}
 
 export function ready() {
-  const statements = [
-    // Fresh installs only. An older incompatible SQLite under
-    // ~/.kagan/plugins/dev.kagan.kanban/data/ must be moved aside first.
-    `CREATE TABLE ticket (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, number INTEGER NOT NULL, title TEXT NOT NULL, stage TEXT NOT NULL CHECK(stage IN ('backlog','in-progress','review','done')), description TEXT NOT NULL DEFAULT '', proposed INTEGER NOT NULL DEFAULT 0, issue_repo TEXT, issue_number INTEGER, issue_url TEXT, environment_id TEXT, pending_stage TEXT, parent_id TEXT REFERENCES ticket(id) ON DELETE SET NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, UNIQUE(project_id, number))`,
-    `CREATE UNIQUE INDEX ticket_issue ON ticket(project_id, issue_repo COLLATE NOCASE, issue_number) WHERE issue_repo IS NOT NULL`,
-    `CREATE TABLE ticket_thread (thread_id TEXT PRIMARY KEY, ticket_id TEXT NOT NULL REFERENCES ticket(id) ON DELETE CASCADE, persona TEXT, archived_by_done INTEGER NOT NULL DEFAULT 0)`,
-    `CREATE TABLE comment (id TEXT PRIMARY KEY, ticket_id TEXT NOT NULL REFERENCES ticket(id) ON DELETE CASCADE, body TEXT NOT NULL, thread_id TEXT, persona TEXT, github_login TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`,
-    `CREATE INDEX comment_ticket ON comment(ticket_id, created_at)`,
-    `CREATE TABLE handoff (ticket_id TEXT PRIMARY KEY REFERENCES ticket(id) ON DELETE CASCADE, persona TEXT, prompt TEXT NOT NULL, consolidate INTEGER NOT NULL, status TEXT NOT NULL, error TEXT, next_thread_id TEXT)`,
-    `CREATE TABLE handoff_source (ticket_id TEXT REFERENCES handoff(ticket_id) ON DELETE CASCADE, thread_id TEXT NOT NULL, baseline TEXT, queued_id TEXT, asked_at INTEGER NOT NULL, comment_id TEXT, PRIMARY KEY(ticket_id, thread_id))`,
-    `CREATE TABLE linked_repo (project_id TEXT NOT NULL, repo TEXT NOT NULL COLLATE NOCASE, PRIMARY KEY(project_id, repo))`,
-    `CREATE TABLE unlinked_repo (project_id TEXT NOT NULL, repo TEXT NOT NULL COLLATE NOCASE, PRIMARY KEY(project_id, repo))`,
-    `CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
-    `ALTER TABLE ticket ADD COLUMN kind TEXT`,
-    `ALTER TABLE ticket ADD COLUMN resolution TEXT NOT NULL DEFAULT 'done'`,
-    `ALTER TABLE ticket ADD COLUMN stage_at INTEGER`,
-    `ALTER TABLE ticket ADD COLUMN rank REAL`,
-    `CREATE TABLE ticket_block (blocked_id TEXT NOT NULL REFERENCES ticket(id) ON DELETE CASCADE, blocker_id TEXT NOT NULL REFERENCES ticket(id) ON DELETE CASCADE, PRIMARY KEY (blocked_id, blocker_id))`,
-    `CREATE INDEX ticket_block_blocker ON ticket_block (blocker_id)`,
-    `CREATE TABLE board_rules (project_id TEXT PRIMARY KEY, age_warn_days INTEGER NOT NULL DEFAULT 14, wip_limit INTEGER)`,
-    `UPDATE ticket SET rank = (SELECT ordered.n FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY project_id ORDER BY proposed DESC, (pending_stage IS NOT NULL) DESC, updated_at DESC, number) AS n FROM ticket WHERE stage = 'backlog') AS ordered WHERE ordered.id = ticket.id) WHERE stage = 'backlog' AND rank IS NULL`,
-    `ALTER TABLE ticket ADD COLUMN pending_scope TEXT`,
-    // Append-only: every stage a ticket entered, so the ticket's own history survives a move.
-    `CREATE TABLE stage_history (id INTEGER PRIMARY KEY AUTOINCREMENT, ticket_id TEXT NOT NULL REFERENCES ticket(id) ON DELETE CASCADE, stage TEXT NOT NULL, resolution TEXT NOT NULL, at INTEGER NOT NULL)`,
-    `CREATE INDEX stage_history_ticket ON stage_history (ticket_id, at)`,
-    `INSERT INTO stage_history (ticket_id, stage, resolution, at) SELECT id, stage, resolution, COALESCE(stage_at, created_at) FROM ticket WHERE id NOT IN (SELECT ticket_id FROM stage_history)`,
-  ];
   if (migrated) return migrated;
-  migrated = migrate(statements).catch(error => {
-    if (!String(error).includes("cannot be changed")) throw error;
-    return migrate(statements.map(sql => columnChecks[sql] ?? sql));
-  }).then(() => failInterruptedHandoffs()).catch((error) => {
+  migrated = repairHistory().then(() => migrate(MIGRATIONS)).then(() => failInterruptedHandoffs()).catch((error) => {
     // A failed migration must be retryable; a rejected cached promise would wedge the plugin.
     migrated = undefined;
     throw error;
@@ -295,22 +301,21 @@ export function moveTicket(id, wanted, resolution = "done") {
     const problem = isGated(t.stage, wanted, resolution) ? startProblem(t) : null;
     if (problem) throw new Error(`Can't start #${t.number}: ${problem}.`);
     const links = await query("SELECT * FROM ticket_thread WHERE ticket_id = ?", [id]);
-    if (wanted === "done" && t.stage !== "done") {
+    const archive = [];
+    if (wanted === "done") {
+      // Read before writing anything: a failed read leaves the board as it was.
       for (const link of links) {
         const thread = await readThread(String(link.thread_id));
-        if (!thread || thread.archivedAt !== null) continue;
-        await threads.archive(thread.id);
-        await run("UPDATE ticket_thread SET archived_by_done = 1 WHERE thread_id = ?", [thread.id]);
+        if (thread && thread.archivedAt === null) archive.push(thread.id);
       }
-      // Done clears the handoff job and its settle progress; reopening starts fresh.
-      await run("DELETE FROM handoff WHERE ticket_id = ?", [id]);
-      await run("DELETE FROM kv WHERE key = ?", [`handoff-settle:${id}`]);
     }
     if (t.stage === "done" && wanted !== "done") {
       const restore = links.filter(l => l.archived_by_done);
       for (const link of restore) {
         const thread = await readThread(String(link.thread_id));
         if (!thread) { await run("DELETE FROM ticket_thread WHERE thread_id = ?", [String(link.thread_id)]); continue; }
+        // The mark can outlive a move that died before its archive, so a live thread is left alone.
+        if (thread.archivedAt === null) continue;
         if (thread.environmentId) {
           const env = await threads.environment(thread.environmentId);
           if (env.status === "destroyed" || env.status === "error") await threads.restoreEnvironment(thread.id);
@@ -321,13 +326,34 @@ export function moveTicket(id, wanted, resolution = "done") {
     }
     const now = Date.now();
     const kept = wanted === "done" ? resolution : "done";
-    await run(`UPDATE ticket SET stage_at = CASE WHEN stage = ? THEN stage_at ELSE ? END, stage = ?, resolution = ?, pending_stage = NULL, pending_scope = NULL, rank = CASE WHEN ? = 'backlog' AND rank IS NULL THEN (SELECT COALESCE(MAX(other.rank), 0) + 1 FROM ticket other WHERE other.project_id = ticket.project_id) ELSE rank END, updated_at = ? WHERE id = ?`, [wanted, now, wanted, kept, wanted, now, id]);
-    if (t.stage !== wanted || t.resolution !== kept) {
-      await run("INSERT INTO stage_history (ticket_id, stage, resolution, at) VALUES (?, ?, ?, ?)", [id, wanted, kept, now]);
+    const statements = [];
+    if (wanted === "done") {
+      // Only the threads this move archives come back; one the person archived stays archived.
+      for (const threadId of archive) statements.push({ sql: "UPDATE ticket_thread SET archived_by_done = 1 WHERE thread_id = ?", params: [threadId] });
+      // Done clears the handoff job and its settle progress; reopening starts fresh.
+      statements.push(
+        { sql: "DELETE FROM handoff WHERE ticket_id = ?", params: [id] },
+        { sql: "DELETE FROM kv WHERE key = ?", params: [`handoff-settle:${id}`] },
+      );
     }
+    statements.push({ sql: "UPDATE ticket SET stage_at = CASE WHEN stage = ? THEN stage_at ELSE ? END, stage = ?, resolution = ?, pending_stage = NULL, pending_scope = NULL, rank = CASE WHEN ? = 'backlog' AND rank IS NULL THEN (SELECT COALESCE(MAX(other.rank), 0) + 1 FROM ticket other WHERE other.project_id = ticket.project_id) ELSE rank END, updated_at = ? WHERE id = ?", params: [wanted, now, wanted, kept, wanted, now, id] });
+    if (t.stage !== wanted || t.resolution !== kept) statements.push({ sql: "INSERT INTO stage_history (ticket_id, stage, resolution, at) VALUES (?, ?, ?, ?)", params: [id, wanted, kept, now] });
+    await transaction(statements);
     touch();
     const moved = await ticketRow(id);
     const notes = [];
+    // Archiving happens after the move, so a failure leaves a Done ticket with its threads, not
+    // live threads on a card that still says Review. A second move to Done archives them.
+    const failed = [];
+    for (const threadId of archive) {
+      try {
+        await threads.archive(threadId);
+      } catch {
+        failed.push(threadId);
+        await run("UPDATE ticket_thread SET archived_by_done = 0 WHERE thread_id = ?", [threadId]);
+      }
+    }
+    if (failed.length) notes.push(`Moved to Done, but these threads could not be archived: ${failed.join(", ")}. Move it to Done again to retry.`);
     if (wanted === "in-progress") {
       const names = (await query("SELECT t.number FROM ticket t JOIN ticket_block b ON b.blocker_id = t.id WHERE b.blocked_id = ? AND t.stage != 'done' ORDER BY t.number", [id])).map(row => `#${row.number}`);
       if (names.length) notes.push(`Still blocked by ${names.join(", ")}`);

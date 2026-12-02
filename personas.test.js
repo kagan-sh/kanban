@@ -9,6 +9,7 @@ import { join } from "node:path";
 register(new URL("./test/support/kagan-loader.mjs", import.meta.url).href);
 const personas = await import("./personas.js");
 const host = await import("./test/support/kagan-host.js");
+const proc = await import("./test/support/kagan-process.js");
 
 test("without a personas folder there are no personas: the plugin ships none", async () => {
   host.state.values.personasDir = undefined;
@@ -29,6 +30,20 @@ test("the personas are the folder's .md files, without README or bad names", asy
     assert.match(await personas.personaBody("implementer"), /Build it/);
     await assert.rejects(() => personas.personaBody("missing"), /personas folder in Settings/);
     await assert.rejects(() => personas.personaBody("../escape"), /personas folder in Settings/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+    host.state.values.personasDir = undefined;
+  }
+});
+
+test("reading the folder runs no program: the plugin never writes to it", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kanban-personas-"));
+  try {
+    await writeFile(join(dir, "implementer.md"), "# Implementer");
+    proc.reset();
+    host.state.values.personasDir = dir;
+    assert.deepEqual(await personas.listPersonas(), ["implementer"]);
+    assert.deepEqual(proc.state.calls, []);
   } finally {
     await rm(dir, { recursive: true, force: true });
     host.state.values.personasDir = undefined;

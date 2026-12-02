@@ -21,7 +21,7 @@ export function ownClick(callback) {
 export function button(id, label, callback) {
   return new KgButton(id).label(label).ghost().compact().on_click(ownClick(callback));
 }
-/** A small, muted, left-aligned action, as bb's text buttons inside a card. */
+/** A small, muted, left-aligned action, as a card's text buttons. */
 export function link(id, label, callback, cx) {
   // KgButton paints its own label colour, so `text_color` is kept for when kagan honours it; today the label stays foreground.
   return button(id, label, callback).size("xsmall").self_start().text_color(cx.theme().colors.muted_foreground);

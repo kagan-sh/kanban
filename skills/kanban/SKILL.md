@@ -7,7 +7,7 @@ description: Read a ticket, link threads, and move work through the native Kanba
 
 Use the running kagan binary (`kg` on PATH). Do not launch another app or override `KG_DATA_DIR`.
 
-A ticket is one piece of work with a number such as `#12`, and it holds one or more threads. It moves through **Backlog → In progress → Review → Done**. Threads on no ticket are loose. The ticket's column is separate from any thread's running or idle status.
+A ticket is one piece of work with a number such as `#12`. Threads attach to it; a ticket created with **New ticket** holds none. It moves through **Backlog → In progress → Review → Done**. Threads on no ticket are loose. The ticket's column is separate from any thread's running or idle status.
 
 ## Refer to a ticket
 

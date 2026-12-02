@@ -70,7 +70,7 @@ test("a project header folds and opens its board", () => {
   const row = { id: "prj_1", project: { id: "prj_1", name: "One" }, needs: 2 };
   const header = SidebarList.prototype.projectRow.call(view, row, colorsValue, cx());
   assert.ok(texts(header).includes("One"));
-  assert.ok(ids(header).includes("project:prj_1"), "clicking the header folds the project, as in bb");
+  assert.ok(ids(header).includes("project:prj_1"), "clicking the header folds the project");
   assert.ok(ids(header).includes("board:prj_1"));
 });
 
@@ -81,7 +81,7 @@ test("a project's loose threads sit under one Other threads heading after its ti
     { kind: "ticket", id: "k1", depth: 0 },
     { kind: "thread", id: "t2", depth: 0 },
   ];
-  assert.deepEqual(withOtherThreads(rows, new Set()).map(r => `${r.id}:${r.depth}`), ["p:undefined", "k1:0", "other:p:0", "t1:0", "t2:0"], "loose threads line up with tickets, as in bb");
+  assert.deepEqual(withOtherThreads(rows, new Set()).map(r => `${r.id}:${r.depth}`), ["p:undefined", "k1:0", "other:p:0", "t1:0", "t2:0"], "loose threads line up with tickets");
   assert.equal(withOtherThreads(rows, new Set()).find(r => r.kind === "other").count, 2);
   assert.deepEqual(withOtherThreads(rows, new Set(["other:p"])).map(r => r.id), ["p", "k1", "other:p"]);
 });
