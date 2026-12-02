@@ -12,6 +12,7 @@ const RECORDED = {
   "ALTER TABLE ticket ADD COLUMN kind TEXT": "ALTER TABLE ticket ADD COLUMN kind TEXT CHECK (kind IS NULL OR kind IN ('story', 'bug', 'task'))",
   "ALTER TABLE ticket ADD COLUMN resolution TEXT NOT NULL DEFAULT 'done'": "ALTER TABLE ticket ADD COLUMN resolution TEXT NOT NULL DEFAULT 'done' CHECK (resolution IN ('done', 'wont-do'))",
 };
+// The release that edited them shipped the first 18 statements; the rest came after.
 seedMigrations(store.MIGRATIONS.slice(0, 18).map(sql => RECORDED[sql] ?? sql));
 
 test("a board that recorded the edited statements opens and records the current list", async () => {
