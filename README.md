@@ -16,8 +16,8 @@
 ---
 
 Kanban adds a ticket board to [kagan](https://kagan.sh). A ticket holds one or more threads and moves
-through four stages: Backlog, In progress, Review and Done. The board keeps the tickets of each
-project in its own SQLite file. A ticket is separate from the status of its threads.
+through four stages: Backlog, In progress, Review and Done. The board keeps all tickets in one SQLite
+file. A ticket is separate from the status of its threads.
 
 | The board | |
 | --- | --- |
@@ -73,7 +73,7 @@ Settings:
 | Setting | Effect |
 | --- | --- |
 | Program for new threads | The program a thread starts with. |
-| Personas folder | One markdown file for each persona. The plugin ships no persona. |
+| Personas folder | One markdown file for each persona. The plugin ships no personas. |
 | Default persona | The persona for a thread started in Backlog, In progress or Review. |
 | Auto-link GitHub remote | Link the remote of the project. |
 | Show the pull request of a ticket's branch | Turn this off to stop the `gh pr list` read. |
@@ -90,8 +90,8 @@ kg kanban ticket show
 ```
 
 The plugin ships the `kanban` skill and the `kg kanban` commands. Agent instructions are in the
-manifest. An agent does not create a ticket without the person, and it does not move a ticket to Done
-while **Agents can move to Done** is off.
+manifest. An agent does not create a ticket without the person. It cannot move a ticket to Done while
+**Agents can move to Done** is off.
 
 ## Platforms
 

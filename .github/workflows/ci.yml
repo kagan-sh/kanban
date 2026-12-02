@@ -50,18 +50,11 @@ jobs:
         shell: pwsh
         run: |
           $tag = gh api repos/kagan-sh/kagan/releases/latest --jq .tagName
-          New-Item -ItemType Directory -Force -Path kg | Out-Null
-          gh release download $tag --repo kagan-sh/kagan --pattern 'kagan_*_x64.exe' --dir kg
-          $installer = Get-ChildItem kg -Filter '*.exe' | Select-Object -First 1
-          Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait
-          $kg = $null
-          for ($i = 0; $i -lt 60 -and -not $kg; $i++) {
-            Start-Sleep -Milliseconds 500
-            $kg = @("$env:LOCALAPPDATA\kagan\kg.exe", "$env:ProgramFiles\kagan\kg.exe") |
-              Where-Object { Test-Path $_ } | Select-Object -First 1
-          }
-          if (-not $kg) { throw 'kg.exe was not found after the install' }
-          Split-Path $kg | Out-File -FilePath $env:GITHUB_PATH -Append
+          $dir = "$env:RUNNER_TEMP\kg"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          gh release download $tag --repo kagan-sh/kagan --pattern 'kagan_*_x64.exe' --dir $dir
+          7z x "$dir\kagan_*_x64.exe" "-o$dir" -y | Out-Null
+          $dir | Out-File -FilePath $env:GITHUB_PATH -Append
       - name: Check the plugin
         if: runner.os != 'Linux'
         env:
