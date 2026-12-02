@@ -1,28 +1,20 @@
 // @ts-check
 import { readdir, readFile } from "fs/promises";
 import { settings } from "kagan/host";
-import { run } from "kagan/process";
 
 const NAME = /^[A-Za-z0-9][\w.-]*$/;
 /** Each stage's default persona is a setting, so the person picks it; the plugin names none. */
 const STAGE_SETTING = { backlog: "personaBacklog", "in-progress": "personaInProgress", review: "personaReview" };
-let lastPull = 0;
-let lastDir = "";
 
 function personasDir() {
   const dir = settings().personasDir;
   return typeof dir === "string" && dir ? dir : null;
 }
 
-/** The persona files in the folder Settings names. No folder, no personas. */
+/** The persona files in the folder Settings names. No folder, no personas, and the folder is only read. */
 export async function listPersonas() {
   const dir = personasDir();
   if (!dir) return [];
-  if (dir !== lastDir || Date.now() - lastPull > 300000) {
-    lastDir = dir;
-    lastPull = Date.now();
-    await run("git", ["-C", dir, "pull", "--ff-only"], { timeoutMs: 30000 }).catch(() => undefined);
-  }
   return (await readdir(dir))
     .filter((n) => n.endsWith(".md") && n.toLowerCase() !== "readme.md" && NAME.test(n.slice(0, -3)))
     .map((n) => n.slice(0, -3))
