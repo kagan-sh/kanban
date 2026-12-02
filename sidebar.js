@@ -41,7 +41,7 @@ export class SidebarList extends WatchedView {
       if (key) await store.kvSet(key, JSON.stringify([...set]));
     });
   }
-  /** bb's header controls: Focus and Board, shown on hover; Focus stays lit while it is on. */
+  /** The header controls: Focus and Board, shown on hover; Focus stays lit while it is on. */
   headerAction(id, label, cx, callback, lit = false) {
     const colors = cx.theme().colors;
     return div().flex_none().when(!lit, el => el.opacity(0)).group_hover("header", el => el.opacity(1))
@@ -53,7 +53,7 @@ export class SidebarList extends WatchedView {
       await store.kvSet("sidebar-focus", JSON.stringify(this.onlyNeeds));
     }), this.onlyNeeds);
   }
-  /** A project header as bb draws it: a fold chevron and the name in small muted type, then a needs-you count. */
+  /** A project header: a fold chevron and the name in small muted type, then a needs-you count. */
   projectRow(row, colors, cx) {
     const folded = this.collapsed.has(row.id);
     return h_flex().id(`project:${row.id}`).group("header").w_full().h_7().mt_2().px_2().gap_2().items_center().rounded(cx.theme().radius.md)
@@ -65,7 +65,7 @@ export class SidebarList extends WatchedView {
       .child(this.focusButton(cx))
       .child(this.headerAction(`board:${row.id}`, "Board", cx, cx => this.act(cx, () => boardLink(row.project.id))));
   }
-  /** "Other threads": the project's threads on no ticket, folded under one heading as in bb. */
+  /** "Other threads": the project's threads on no ticket, folded under one heading. */
   otherRow(row, colors, cx) {
     const folded = this.collapsed.has(row.id);
     return h_flex().id(row.id).w_full().h_7().px_2().pl(`${INDENT}px`).gap_2().items_center().rounded(cx.theme().radius.md)
@@ -78,7 +78,7 @@ export class SidebarList extends WatchedView {
   /** One line: a lead mark, `#N` for a ticket, the title cut with an ellipsis, then counts and hover actions. */
   itemRow(row, threadId, colors, cx) {
     const ticket = row.kind === "ticket" ? row.ticket : null;
-    // The row of the thread on screen stays lit, as bb's does; a folded ticket lights when one of its threads is on screen.
+    // The row of the thread on screen stays lit; a folded ticket lights when one of its threads is on screen.
     const shown = id => id === threadId || onScreen(id);
     const current = row.id === this.selected
       || (row.thread != null && shown(row.thread.id))
@@ -101,7 +101,7 @@ export class SidebarList extends WatchedView {
         cx.notify();
       }).size("xsmall").text_color(colors.muted_foreground));
     }
-    // One quiet "···" on hover, as bb's row has. A replacement sidebar may not open a popup, so it unfolds its few
+    // One quiet "···" on hover. A replacement sidebar may not open a popup, so it unfolds its few
     // actions in a small list right under the row instead.
     const open = this.menuFor === row.id;
     line.child(div().absolute().top_0().bottom_0().right_0().pl_1().pr_1().flex().items_center().rounded(cx.theme().radius.md)
@@ -113,7 +113,7 @@ export class SidebarList extends WatchedView {
   }
   /**
    * The row's actions: what a plugin can do of kagan's own thread menu (Pin, Archive), and Open ticket on board.
-   * A ticket pins all its threads, and archives only when it has one, as bb's row menu does.
+   * A ticket pins all its threads, and archives only when it has one.
    */
   rowActions(row) {
     const ticket = row.kind === "ticket" || row.kind === "ticket-thread" ? row.ticket : null;
@@ -187,13 +187,13 @@ function onScreen(threadId) {
 
 const INDENT = 12;
 const MAX_DEPTH = 3;
-/** bb's indent: twelve pixels a level, at most three levels deep. */
+/** Twelve pixels of indent a level, at most three levels deep. */
 function inset(depth) {
   return Math.min(1 + depth, MAX_DEPTH) * INDENT;
 }
 
 /**
- * Moves each project's threads on no ticket under one "Other threads" heading after its tickets, as bb lists them.
+ * Moves each project's threads on no ticket under one "Other threads" heading after its tickets.
  * A folded heading hides them; its id is kept in the same folded set as the projects.
  */
 export function withOtherThreads(rows, collapsed) {
@@ -216,7 +216,7 @@ export function withOtherThreads(rows, collapsed) {
   return out;
 }
 
-/** A ticket shows its stage circle; a thread shows the mark of the agent it runs, as bb does. */
+/** A ticket shows its stage circle; a thread shows the mark of the agent it runs. */
 function leadMark(row, ticket, colors) {
   const box = div().w(16).h(16).flex_none().flex().items_center().justify_center();
   if (ticket) return box.child(stageGlyph(ticket.stage, colors));
@@ -230,7 +230,7 @@ function leadMark(row, ticket, colors) {
 }
 
 /**
- * bb's stage circles, drawn rather than typed so each is the same size and weight: a dashed ring for Backlog, a ring
+ * The stage circles, drawn rather than typed so each is the same size and weight: a dashed ring for Backlog, a ring
  * with its left half filled for In progress, a ring around a dot for Review, a full disc for Done.
  */
 export function stageGlyph(stage, colors) {
@@ -244,7 +244,7 @@ export function stageGlyph(stage, colors) {
 }
 
 /**
- * A thread's state in one small mark, as bb's row draws it: a spinner while it works, a red mark when it failed, a
+ * A thread's state in one small mark: a spinner while it works, a red mark when it failed, a
  * dot when it has a reply you have not read. Idle stays quiet.
  */
 function statusMark(thread, colors) {

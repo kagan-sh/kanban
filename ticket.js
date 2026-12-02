@@ -77,12 +77,12 @@ const SECTIONS = ["overview", "activity", "reviews"];
 function sheet() {
   return v_flex().w_full().max_w("42rem").mx_auto().px_6();
 }
-/** bb's ticket is flat: sections sit on the page, split by a hairline, not boxed. */
+/** The ticket page is flat: sections sit on the page, split by a hairline, not boxed. */
 function surface(cx) {
   const colors = cx.theme().colors;
   return v_flex().gap_2().pt_4().border_t_1().border_color(colors.border);
 }
-/** A section heading in bb's small muted type. */
+/** A section heading in the small muted type. */
 function heading(text, cx) {
   return div().font_weight(500).text_size(12).text_color(cx.theme().colors.muted_foreground).child(text);
 }
@@ -112,7 +112,7 @@ function pickMenu(id, label, choices, onPick) {
   if (!choices.length) return null;
   const menu = new DropdownMenu(id, `+ ${label}`);
   for (const choice of choices) menu.item(`#${choice.number} ${choice.title}`, cx => onPick(choice, cx));
-  // Left-aligned at its own width, as bb's picker; a stretched trigger reads as a primary action.
+  // Left-aligned at its own width; a stretched trigger reads as a primary action.
   return h_flex().child(menu);
 }
 function sectionLabel(view, ticket, name) {
@@ -144,7 +144,7 @@ export function renderTicket(view, cx) {
       .child(div().flex_1())
       .child(view.attentionButtons(cx, { loose: false }))
       .child(view.menu(t, cx, "···")))
-    // bb's title: the number muted, then the title, left-aligned and wrapping. Clicking it edits.
+    // The number muted, then the title, left-aligned and wrapping. Clicking it edits.
     .child(h_flex().id("edit-title").role("button").accessibility_label(`Edit title of #${t.number}`).gap_2().items_baseline()
       .cursor_pointer().on_click((_event, cx) => beginEdit(view, cx))
       .child(div().flex_none().text_size(18).text_color(colors.muted_foreground).child(`#${t.number}`))
@@ -155,7 +155,7 @@ export function renderTicket(view, cx) {
   return v_flex().size_full().min_h_0().child(chrome).child(new Scroll(view.scroll).flex_1().min_h_0().child(sheet().pt_3().pb_8().child(page)));
 }
 function metaRow(view, cx, t) {
-  // bb's meta line: the kind picker, then one muted line for stage, criteria and a waiting move.
+  // The meta line: the kind picker, then one muted line for stage, criteria and a waiting move.
   const facts = [TITLES[t.stage]];
   if (t.stage === "done" && t.resolution === "wont-do") facts.push("won't do");
   const ac = criteriaLine(t.description, t.kind);
@@ -299,7 +299,7 @@ export function renderThreads(view, cx, t) {
     const loose = view.data.loose.filter(thread => thread.projectId === t.projectId);
     const actions = h_flex().gap_2().flex_wrap().items_center();
     if (loose.length) actions.child(link("attach-thread", loose.length === 1 ? "Attach a thread" : `Attach a thread · ${loose.length}`, cx => { view.form = "attach"; cx.notify(); }, cx));
-    // As in bb: any thread on the ticket can be handed off or consolidated, unless a handoff is already under way.
+    // Any thread on the ticket can be handed off or consolidated, unless a handoff is already under way.
     const idle = !t.proposed && !(t.handoff && HANDING_OFF.has(String(t.handoff.status)));
     if (idle && t.handoffSources.length > 0) {
       actions.child(link("handoff-thread", "Hand off…", cx => view.act(cx, () => view.prepare("handoff", t)), cx));

@@ -299,7 +299,7 @@ export class BoardPanel extends WatchedView {
     }
     return this.data.loose.find(thread => thread.id === id) ?? null;
   }
-  /** A refused move says why where the person is looking, as bb's toast does, not in a line at the top of the board. */
+  /** A refused move says why where the person is looking, not in a line at the top of the board. */
   refuse(reason) {
     host.toast(reason).catch(error => host.log("warn", `Couldn't show a toast: ${error}`));
   }

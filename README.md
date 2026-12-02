@@ -1,8 +1,35 @@
-# Kanban
+<h3 align="center">
+  <img src="docs/assets/logo.svg" width="80" alt="Kanban" /><br />
+  Kanban
+</h3>
 
-A native ticket board for [kagan](https://kagan.sh). One plain-JavaScript plugin owns the board, ticket detail, replaceable sidebar list, CLI and SQLite data. No build step.
+<p align="center">A ticket board for kagan.</p>
 
-Tickets move through **Backlog → In progress → Review → Done**, hold one or more threads, and stay separate from thread runtime status. Threads on no ticket are **loose**. Drag a card between columns to move it, or onto the top or bottom of a Backlog card to rank it, or onto the middle of a card to make it a sub-ticket. Drag a thread onto a card to attach it, onto a column to make a ticket, or onto Loose to take it off. A refused move says why. Menus and the N key still work.
+<p align="center">
+  <a href="#install">Install</a> · <a href="#usage">Guide</a> · <a href="https://kagan.sh">kagan.sh</a>
+</p>
+
+<p align="center">
+  <img src="docs/assets/demo.gif" alt="Kanban in kagan" width="900" />
+</p>
+
+---
+
+Kanban adds a ticket board to [kagan](https://kagan.sh). A ticket holds one or more threads and moves
+through four stages: Backlog, In progress, Review and Done. The board keeps the tickets of each
+project in its own SQLite file. A ticket is separate from the status of its threads.
+
+| The board | |
+| --- | --- |
+| Stages | Backlog, In progress, Review and Done. |
+| Cards | The whole card opens the ticket. Drag a card to move it. |
+| Ranking | Drop a card on the top or bottom edge of a Backlog card. The order is the priority. |
+| Sub-tickets | Drop a card on the middle of another card. |
+| Threads | Drag a thread onto a card to attach it. A thread on no ticket is loose. |
+| Start gates | A story needs acceptance criteria. A bug needs steps to reproduce. |
+| Handoff | Ask a thread for a handoff. Start the next thread from the handoff. |
+| GitHub | Link a repository. Import open issues once. Read the pull request of a branch. |
+| History | Each ticket keeps its comments, blockers, sub-tickets and stage history. |
 
 ## Install
 
@@ -10,73 +37,81 @@ Tickets move through **Backlog → In progress → Review → Done**, hold one o
 kg plugin install git:https://github.com/kagan-sh/kanban@main
 ```
 
-Or from a local checkout:
+Approve the powers on the install screen. Open **Board** on the rail, or press Command-Shift-K.
+Click **New ticket**, type a title and press Enter.
+
+The plugin asks for the `gh` power, the `threads` area, the `database` area and the `process` area.
+[SECURITY.md](SECURITY.md) says what they reach.
+
+## Usage
+
+| Task | How |
+| --- | --- |
+| Move a ticket | Drag the card onto a column, or run `kg kanban move <stage> [ticket]`. |
+| Open the ticket of the thread on screen | Press Command-I. |
+| Hand off to a new thread | Open the ticket, select **Hand off**, then choose a persona. |
+| Assign a persona | Set **Default persona** for a stage. Start a thread in that stage. |
+| Work with a personas repository | Set **Personas folder**. The plugin reads this folder and never writes to it. |
 
 ```sh
-kg plugin check .
-kg plugin install .
-```
-
-Approve the powers screen. The plugin reads threads, stores tickets in its own SQLite file under `~/.kagan/plugins/dev.kagan.kanban/`, and can run `gh` with your normal login (issue import is copy-only; `gh` itself is a full CLI that can push, merge and comment). Set **Program for new threads** and optionally **Personas folder**: a folder of persona `.md` files, one per persona, such as a clone of your personas repo (the plugin only reads it; pull it yourself). The plugin ships no personas. **Default persona** for Backlog, In progress and Review preselects one of that folder's names when you start or hand off a thread in that stage; leave it empty to pick each time.
-
-**First success:** click **Board** on the rail (or Command-Shift-K) → **New ticket** → type a title → Enter. The ticket lands at the bottom of Backlog.
-
-Optional: Settings → Appearance → Sidebar → pick this plugin’s ticket list. Command-I opens the current thread’s ticket.
-
-## Work on tickets
-
-- Create and search tickets in Backlog, In progress, Review and Done. The board can show several projects; new tickets go to the selected project. Backlog's order is its priority.
-- Open a ticket to edit its title and description, change its kind, comment, set a parent, add blockers, attach loose threads, and start a thread with a persona. The **Since you were here** card on top summarises what happened since you last opened it.
-- A story needs a `## Acceptance criteria` checklist and a bug needs steps to reproduce before either leaves Backlog. Tasks and tickets with no kind are never held. Won't do is a way to reach Done that skips those checks. Cards show how long a ticket has sat in In progress or Review, and a project can set a work-in-progress limit that warns.
-- Sub-tickets and blockers stay in the same project. Drag a ticket onto the middle of another card to nest it; drag onto a card's top or bottom edge in Backlog to rank it above or below. Deleting a parent leaves its sub-tickets at the top level.
-- Each ticket gets one worktree when its project has committed Git history. Later threads reuse it. Non-Git projects use the project folder; Personal uses a personal environment. Attached threads keep their own environment.
-- Move with the ticket menu. In progress and Review offer **Hand off** or **Just move**. Handoff asks the chosen thread to write a `## Handoff` with `### Goal` and `### Verified`, saves it as a comment, and starts a successor with the chosen persona from it. The successor gets the handoff as thread input (press Enter to send). The source thread is archived once the successor starts; if that fails, the card offers **Archive sources**.
-- A failed handoff (no structured reply, or an ask that could not be sent) shows **Retry** and **Start without handoff** on the card. A handoff nobody answers within an hour fails the same way. **Consolidate** asks several threads at once and starts one successor from all their handoffs.
-- Done archives live threads. Reopening restores only threads Done archived, including retired environments. Manually archived threads stay archived.
-- Agent additions are proposed by default. Moves apply immediately by default; settings can require acceptance or allow moves to Done. A proposed move is refused if the ticket's description, blockers, parent or thread list changed after it was proposed; dismiss it and request a fresh one.
-- Link repositories and import open issues through **Repos…**. Search and filters use `gh`. Imports copy the body, source link and comments once; nothing writes to GitHub.
-- **Reviews** on a ticket lists the changed lines of its threads, linked repos, the pull request of the ticket's branch with check counts, and the ticket's stage history. It reads through `gh` and writes nothing. Turn off **Show the pull request of a ticket's branch** to stop that read.
-
-## CLI
-
-```sh
-kg kanban list --project <id> --json
-kg kanban ticket add "Title" --desc "Description" --kind story|bug|task [--parent '#1'] [--blocked-by '#2']
-kg kanban ticket rank '#1' --top|--bottom|--before '#2'|--after '#2'
-kg kanban ticket block '#2' --by '#1'
-kg kanban ticket unblock '#2' --by '#1'
-kg kanban move done '#1' --wont-do
-kg kanban rules --warn-days 14 --wip-limit 3
-kg kanban ticket new [thread-id]
+kg kanban list --json
+kg kanban ticket add "Title" --desc "Text" --kind story
 kg kanban ticket show '#1'
-kg kanban ticket attach '#1' [thread-id]
-kg kanban ticket detach [thread-id]
 kg kanban ticket comment '#1' "A decision"
-kg kanban ticket parent '#2' --to '#1' | --none
-kg kanban ticket start '#1' --persona implementer --prompt "Continue"
-kg kanban ticket handoff '#1' <source-id> --persona reviewer-default
-kg kanban ticket consolidate '#1' <source-id> <source-id>
-kg kanban move review [ticket]
-kg kanban ticket remove [thread-id]
-kg kanban ticket delete '#1'
+kg kanban move review '#1'
+kg kanban move done '#1' --wont-do
 kg kanban repos link owner/name
-kg kanban repos issues --query "search" --label bug
 kg kanban repos import owner/name 123
 ```
 
-Omitted references mean the calling thread's ticket. `#N` is project-local; ticket ids and attached thread ids work across projects. A value with newlines is quoted in the shell; there is no `--desc-file` because a plugin has no read root for arbitrary paths. Add `--json` for a single JSON document without the prose summary.
+- `#N` is a ticket number in the project. A ticket id and a thread id also work.
+- Add `--json` for one JSON document.
+- Run `kg kanban --help` for every command.
 
-## Verify
+Settings:
+
+| Setting | Effect |
+| --- | --- |
+| Program for new threads | The program a thread starts with. |
+| Personas folder | One markdown file for each persona. The plugin ships no persona. |
+| Default persona | The persona for a thread started in Backlog, In progress or Review. |
+| Auto-link GitHub remote | Link the remote of the project. |
+| Show the pull request of a ticket's branch | Turn this off to stop the `gh pr list` read. |
+| Agents add tickets | Turn this off to make an agent ticket a proposal. |
+| Agents move tickets | Turn this off to make an agent move a proposal. |
+| Agents can move to Done | Allow an agent to move to Done, delete a ticket or archive a thread. Done archives every live thread. |
+
+## For agents
+
+An agent reads the ticket before it starts, and again before a move:
 
 ```sh
-node --test
-kg plugin types .
-kg plugin check .
+kg kanban ticket show
 ```
 
-`PORT.md` lists what differs from the BB Kanban this was ported from, and which
-host capabilities are still missing.
+The plugin ships the `kanban` skill and the `kg kanban` commands. Agent instructions are in the
+manifest. An agent does not create a ticket without the person, and it does not move a ticket to Done
+while **Agents can move to Done** is off.
+
+## Platforms
+
+| System | Status |
+| --- | --- |
+| macOS | Works. CI runs the tests and `kg plugin check`. |
+| Windows | Works. CI runs the tests and `kg plugin check`. |
+| Linux | Works. CI runs the tests and `kg plugin check`. |
+
+The board needs kagan, and kagan draws it. The GitHub features need `gh` on the PATH and a login.
+Without `gh`, link, import and the pull request read stop with a message.
+
+## Docs
+
+- [Host gaps](GAPS.md): what the plugin API does not do yet.
+- [Changelog](CHANGELOG.md)
+- [Security and powers](SECURITY.md)
+- [Agent skill](skills/kanban/SKILL.md)
+- [kagan](https://kagan.sh)
 
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE).

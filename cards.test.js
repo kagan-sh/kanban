@@ -24,7 +24,7 @@ test("a card shows its id, title, meta and start action", () => {
   assert.ok(ids(card).includes("ticket:tkt_1"), "the whole card opens the ticket");
   assert.ok(texts(card).includes("Ship it"));
   assert.ok(texts(card).includes("#1"));
-  assert.ok(texts(card).includes("story"), "the kind reads as bb writes it, in lower case");
+  assert.ok(texts(card).includes("story"), "the kind reads in lower case");
   assert.ok(!texts(card).some(text => /Can't leave Backlog/.test(text)), "the start gate is said on the ticket and at the move, not on the card");
   assert.match(labels(card).join(" "), /Start a thread/);
   assert.ok(ids(card).includes("start-card:tkt_1"));
