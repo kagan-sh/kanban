@@ -301,16 +301,13 @@ export function moveTicket(id, wanted, resolution = "done") {
     const problem = isGated(t.stage, wanted, resolution) ? startProblem(t) : null;
     if (problem) throw new Error(`Can't start #${t.number}: ${problem}.`);
     const links = await query("SELECT * FROM ticket_thread WHERE ticket_id = ?", [id]);
-    if (wanted === "done" && t.stage !== "done") {
+    const archive = [];
+    if (wanted === "done") {
+      // Read before writing anything: a failed read leaves the board as it was.
       for (const link of links) {
         const thread = await readThread(String(link.thread_id));
-        if (!thread || thread.archivedAt !== null) continue;
-        await threads.archive(thread.id);
-        await run("UPDATE ticket_thread SET archived_by_done = 1 WHERE thread_id = ?", [thread.id]);
+        if (thread && thread.archivedAt === null) archive.push(thread.id);
       }
-      // Done clears the handoff job and its settle progress; reopening starts fresh.
-      await run("DELETE FROM handoff WHERE ticket_id = ?", [id]);
-      await run("DELETE FROM kv WHERE key = ?", [`handoff-settle:${id}`]);
     }
     if (t.stage === "done" && wanted !== "done") {
       const restore = links.filter(l => l.archived_by_done);
@@ -327,13 +324,34 @@ export function moveTicket(id, wanted, resolution = "done") {
     }
     const now = Date.now();
     const kept = wanted === "done" ? resolution : "done";
-    await run(`UPDATE ticket SET stage_at = CASE WHEN stage = ? THEN stage_at ELSE ? END, stage = ?, resolution = ?, pending_stage = NULL, pending_scope = NULL, rank = CASE WHEN ? = 'backlog' AND rank IS NULL THEN (SELECT COALESCE(MAX(other.rank), 0) + 1 FROM ticket other WHERE other.project_id = ticket.project_id) ELSE rank END, updated_at = ? WHERE id = ?`, [wanted, now, wanted, kept, wanted, now, id]);
-    if (t.stage !== wanted || t.resolution !== kept) {
-      await run("INSERT INTO stage_history (ticket_id, stage, resolution, at) VALUES (?, ?, ?, ?)", [id, wanted, kept, now]);
+    const statements = [];
+    if (wanted === "done") {
+      // Only the threads this move archives come back; one the person archived stays archived.
+      for (const threadId of archive) statements.push({ sql: "UPDATE ticket_thread SET archived_by_done = 1 WHERE thread_id = ?", params: [threadId] });
+      // Done clears the handoff job and its settle progress; reopening starts fresh.
+      statements.push(
+        { sql: "DELETE FROM handoff WHERE ticket_id = ?", params: [id] },
+        { sql: "DELETE FROM kv WHERE key = ?", params: [`handoff-settle:${id}`] },
+      );
     }
+    statements.push({ sql: "UPDATE ticket SET stage_at = CASE WHEN stage = ? THEN stage_at ELSE ? END, stage = ?, resolution = ?, pending_stage = NULL, pending_scope = NULL, rank = CASE WHEN ? = 'backlog' AND rank IS NULL THEN (SELECT COALESCE(MAX(other.rank), 0) + 1 FROM ticket other WHERE other.project_id = ticket.project_id) ELSE rank END, updated_at = ? WHERE id = ?", params: [wanted, now, wanted, kept, wanted, now, id] });
+    if (t.stage !== wanted || t.resolution !== kept) statements.push({ sql: "INSERT INTO stage_history (ticket_id, stage, resolution, at) VALUES (?, ?, ?, ?)", params: [id, wanted, kept, now] });
+    await transaction(statements);
     touch();
     const moved = await ticketRow(id);
     const notes = [];
+    // Archiving happens after the move, so a failure leaves a Done ticket with its threads, not
+    // live threads on a card that still says Review. A second move to Done archives them.
+    const failed = [];
+    for (const threadId of archive) {
+      try {
+        await threads.archive(threadId);
+      } catch (error) {
+        failed.push(threadId);
+        await run("UPDATE ticket_thread SET archived_by_done = 0 WHERE thread_id = ?", [threadId]);
+      }
+    }
+    if (failed.length) notes.push(`Moved to Done, but these threads could not be archived: ${failed.join(", ")}. Move it to Done again to retry.`);
     if (wanted === "in-progress") {
       const names = (await query("SELECT t.number FROM ticket t JOIN ticket_block b ON b.blocker_id = t.id WHERE b.blocked_id = ? AND t.stage != 'done' ORDER BY t.number", [id])).map(row => `#${row.number}`);
       if (names.length) notes.push(`Still blocked by ${names.join(", ")}`);

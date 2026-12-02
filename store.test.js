@@ -166,6 +166,32 @@ test("Done archives live threads and only the threads it archived come back", as
   assert.equal(threads.state.threads.get("thr_b").archivedAt, 1);
 });
 
+test("a thread that cannot be archived leaves the ticket in Done, and a second move finishes it", async () => {
+  const projectId = project();
+  const t = await store.createTicket({ projectId, title: "Ship", kind: "task" });
+  threads.addThread("thr_a", { projectId });
+  threads.addThread("thr_b", { projectId });
+  await store.attach(t.id, "thr_a");
+  await store.attach(t.id, "thr_b");
+  threads.state.archiveError = new Error("the thread is busy");
+  let moved;
+  try {
+    moved = await store.moveTicket(t.id, "done");
+  } finally {
+    threads.state.archiveError = null;
+  }
+  assert.equal(moved.stage, "done");
+  assert.match(moved.warning, /could not be archived: thr_a, thr_b/);
+  const detail = await boardData.detail(t.id);
+  assert.equal(detail.stageHistory.at(-1).stage, "done");
+  assert.equal(detail.threads.length, 2, "the threads stay on the ticket");
+  assert.equal(detail.archivedByDone.length, 0);
+  await store.moveTicket(t.id, "done");
+  assert.equal(threads.state.threads.get("thr_a").archivedAt, 1);
+  assert.equal(threads.state.threads.get("thr_b").archivedAt, 1);
+  assert.equal((await boardData.detail(t.id)).archivedByDone.length, 2);
+});
+
 test("a failed thread read does not move a ticket or drop its thread", async () => {
   const projectId = project();
   const t = await store.createTicket({ projectId, title: "Locked", kind: "task" });
