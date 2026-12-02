@@ -16,8 +16,9 @@
 ---
 
 Kanban adds a ticket board to [kagan](https://kagan.sh). Threads attach to a ticket, which moves
-through four stages: Backlog, In progress, Review and Done. A new ticket holds no threads. The board
-keeps all tickets in one SQLite file. A ticket is separate from the status of its threads.
+through four stages: Backlog, In progress, Review and Done. A ticket created with **New ticket**
+holds no threads. The board keeps all tickets in one SQLite file. A ticket is separate from the
+status of its threads.
 
 ## Install
 
