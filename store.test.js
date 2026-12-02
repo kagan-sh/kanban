@@ -192,6 +192,20 @@ test("a thread that cannot be archived leaves the ticket in Done, and a second m
   assert.equal((await boardData.detail(t.id)).archivedByDone.length, 2);
 });
 
+test("leaving Done does not unarchive a thread that is already live", async () => {
+  const projectId = project();
+  const t = await store.createTicket({ projectId, title: "Retry", kind: "task" });
+  threads.addThread("thr_live", { projectId });
+  await store.attach(t.id, "thr_live");
+  await store.moveTicket(t.id, "done");
+  // The move wrote the mark and then died before its archive, so the thread is still live.
+  threads.state.threads.get("thr_live").archivedAt = null;
+  const before = threads.state.unarchived.length;
+  await store.moveTicket(t.id, "in-progress");
+  assert.equal(threads.state.unarchived.length, before);
+  assert.equal(threads.state.threads.get("thr_live").archivedAt, null);
+});
+
 test("a failed thread read does not move a ticket or drop its thread", async () => {
   const projectId = project();
   const t = await store.createTicket({ projectId, title: "Locked", kind: "task" });

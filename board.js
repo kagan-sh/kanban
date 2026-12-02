@@ -361,6 +361,8 @@ export class BoardPanel extends WatchedView {
     menu.item("Open", cx => this.openTicket(ticket.id, cx));
     if (!ticket.proposed) {
       for (const stage of STAGES.filter(s => s !== ticket.stage)) menu.item(`Move to ${TITLES[stage]}`, cx => this.move(ticket, stage, cx));
+      // A move to Done can fail to archive its threads; this retries the archive, as the note says.
+      if (ticket.stage === "done" && ticket.threads.length) menu.item("Move to Done again", cx => this.finishMove(cx, ticket.id, "done", ticket.resolution));
       if (!(ticket.stage === "done" && ticket.resolution === "wont-do")) menu.item("Won't do", cx => this.move(ticket, "done", cx, "wont-do"));
       if (ticket.stage !== "done") menu.item("Start thread…", cx => {
         this.ticketId = ticket.id;

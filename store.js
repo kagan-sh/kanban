@@ -314,6 +314,8 @@ export function moveTicket(id, wanted, resolution = "done") {
       for (const link of restore) {
         const thread = await readThread(String(link.thread_id));
         if (!thread) { await run("DELETE FROM ticket_thread WHERE thread_id = ?", [String(link.thread_id)]); continue; }
+        // The mark can outlive a move that died before its archive, so a live thread is left alone.
+        if (thread.archivedAt === null) continue;
         if (thread.environmentId) {
           const env = await threads.environment(thread.environmentId);
           if (env.status === "destroyed" || env.status === "error") await threads.restoreEnvironment(thread.id);
