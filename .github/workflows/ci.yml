@@ -56,12 +56,14 @@ jobs:
           7z x "$dir\kagan_*_x64.exe" "-o$dir" -y | Out-Null
           $dir | Out-File -FilePath $env:GITHUB_PATH -Append
       - name: Check the plugin
-        if: runner.os != 'Linux'
+        shell: bash
         env:
-          KG_NO_START: "1"
-        run: kg plugin check .
-      - name: Check the plugin
-        if: runner.os == 'Linux'
-        env:
-          KG_NO_START: "1"
-        run: xvfb-run -a kg plugin check .
+          KG_DATA_DIR: ${{ runner.temp }}/kg-data
+        run: |
+          prefix=""
+          if [ "$RUNNER_OS" = "Linux" ]; then prefix="xvfb-run -a"; fi
+          $prefix kg --offscreen &
+          app=$!
+          for _ in $(seq 60); do KG_NO_START=1 kg status >/dev/null 2>&1 && break; sleep 1; done
+          KG_NO_START=1 kg plugin check .
+          kill "$app"
