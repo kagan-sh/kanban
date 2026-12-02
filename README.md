@@ -15,9 +15,24 @@
 
 ---
 
-Kanban adds a ticket board to [kagan](https://kagan.sh). A ticket holds one or more threads and moves
-through four stages: Backlog, In progress, Review and Done. The board keeps all tickets in one SQLite
-file. A ticket is separate from the status of its threads.
+Kanban adds a ticket board to [kagan](https://kagan.sh). Threads attach to a ticket, which moves
+through four stages: Backlog, In progress, Review and Done. A new ticket holds no threads. The board
+keeps all tickets in one SQLite file. A ticket is separate from the status of its threads.
+
+## Install
+
+```sh
+kg plugin install git:https://github.com/kagan-sh/kanban@main
+```
+
+Approve the powers on the install screen. Open **Board** on the rail. On macOS, press
+Command-Shift-K. On Windows and Linux, press Control-Shift-K. Click **New ticket**. Type a title.
+Press Enter.
+
+The plugin asks for the `gh` and `git` powers, and the `threads`, `database` and `process` areas.
+[SECURITY.md](SECURITY.md) says what they reach.
+
+## Usage
 
 | The board | |
 | --- | --- |
@@ -26,29 +41,15 @@ file. A ticket is separate from the status of its threads.
 | Ranking | Drop a card on the top or bottom edge of a Backlog card. The order is the priority. |
 | Sub-tickets | Drop a card on the middle of another card. |
 | Threads | Drag a thread onto a card to attach it. A thread on no ticket is loose. |
-| Start gates | A story needs acceptance criteria. A bug needs steps to reproduce. |
+| Start gates | A story needs acceptance criteria. A bug needs steps to reproduce, Expected and Actual. |
 | Handoff | Ask a thread for a handoff. Start the next thread from the handoff. |
 | GitHub | Link a repository. Import open issues once. Read the pull request of a branch. |
 | History | Each ticket keeps its comments, blockers, sub-tickets and stage history. |
 
-## Install
-
-```sh
-kg plugin install git:https://github.com/kagan-sh/kanban@main
-```
-
-Approve the powers on the install screen. Open **Board** on the rail, or press Command-Shift-K.
-Click **New ticket**, type a title and press Enter.
-
-The plugin asks for the `gh` power, the `threads` area, the `database` area and the `process` area.
-[SECURITY.md](SECURITY.md) says what they reach.
-
-## Usage
-
 | Task | How |
 | --- | --- |
 | Move a ticket | Drag the card onto a column, or run `kg kanban move <stage> [ticket]`. |
-| Open the ticket of the thread on screen | Press Command-I. |
+| Open the ticket of the thread on screen | Press Command-I on macOS, or Control-I on Windows and Linux. |
 | Hand off to a new thread | Open the ticket, select **Hand off**, then choose a persona. |
 | Assign a persona | Set **Default persona** for a stage. Start a thread in that stage. |
 | Work with a personas repository | Set **Personas folder**. The plugin reads this folder and never writes to it. |
@@ -101,8 +102,9 @@ manifest. An agent does not create a ticket without the person. It cannot move a
 | Windows | Works. CI runs the tests and `kg plugin check`. |
 | Linux | Works. CI runs the tests and `kg plugin check`. |
 
-The board needs kagan, and kagan draws it. The GitHub features need `gh` on the PATH and a login.
-Without `gh`, link, import and the pull request read stop with a message.
+Kagan draws the board. The demo image above renders the board layout with sample tickets. The GitHub
+features need `gh` on the PATH and a login. Without `gh`, link, import and the pull request read stop
+with a message.
 
 ## Docs
 
