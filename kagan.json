@@ -5,7 +5,7 @@
   "kagan": ">=0.1.0",
   "entry": "main.js",
   "icon": "icons/board.svg",
-    "instructions": "Kanban is a ticket board over kagan threads. Read your ticket with kg kanban ticket show before working, and again when you need the latest. Never create tickets unprompted. New tickets are stories; pass --kind bug or task. A story needs a ## Acceptance criteria checklist, and a bug needs Steps to reproduce, Expected, and Actual, before it leaves Backlog. Move with kg kanban move <stage>; Done archives threads and requires the setting that allows it. When moves apply immediately, kg kanban move done --wont-do ends the ticket without those checks. When moves wait for approval, that command is refused: a proposal cannot carry won't do, so run kg kanban move done and tell the person to pick Won't do. Rank Backlog with kg kanban ticket rank; its order is the priority. Blockers and sub-tickets are other tickets in the same project: kg kanban ticket block and ticket parent. Write a ## Handoff with ### Goal and ### Verified as a ticket comment when handing work to a new thread.",
+    "instructions": "Kanban is a ticket board over kagan threads. Read your ticket with kg kanban ticket show before working, and again when you need the latest. Never create tickets unprompted. New tickets are stories; pass --kind bug or task. A story needs a ## Acceptance criteria checklist, and a bug needs Steps to reproduce, Expected, and Actual, before it leaves Backlog. Move with kg kanban move <stage>; Done archives every live thread on the ticket and needs the setting that allows it. When moves apply immediately, kg kanban move done --wont-do ends the ticket without those checks. When moves wait for approval, that command is refused: a proposal cannot carry won't do, so run kg kanban move done and tell the person to pick Won't do. Rank Backlog with kg kanban ticket rank; its order is the priority. Blockers and sub-tickets are other tickets in the same project: kg kanban ticket block and ticket parent. Write a ## Handoff with ### Goal and ### Verified as a ticket comment when handing work to a new thread.",
   "powers": {
     "run": [{ "program": "gh" }],
     "areas": ["threads", "database", "process"]
@@ -25,7 +25,7 @@
     "showPullRequests": { "type": "boolean", "title": "Show the pull request of a ticket's branch (reads through gh)", "default": true },
     "agentAutoApproveAdds": { "type": "boolean", "title": "Agents add tickets straight onto the board", "default": false },
     "agentAutoApproveMoves": { "type": "boolean", "title": "Agents move tickets without asking you", "default": true },
-    "agentMoveToDone": { "type": "boolean", "title": "Agents can move to Done (archives threads)", "default": false }
+    "agentMoveToDone": { "type": "boolean", "title": "Agents can move to Done, delete a ticket, or archive another thread (archives every live thread)", "default": false }
   },
   "commands": [
     { "id": "open-board", "title": "Kanban: open board", "key": "cmd-shift-k", "when": "always" },
