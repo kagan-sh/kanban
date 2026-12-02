@@ -1,7 +1,7 @@
 {
   "id": "dev.kagan.kanban",
   "name": "Kanban",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "kagan": ">=0.1.0",
   "entry": "main.js",
   "icon": "icons/board.svg",

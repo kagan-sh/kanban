@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - name: Run the tests
+        run: node --test
+      - name: Install kg
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libwebkit2gtk-4.1-0 libxkbcommon-x11-0 xvfb
+          mkdir -p "$RUNNER_TEMP/kg"
+          cd "$RUNNER_TEMP/kg"
+          tag=$(gh api repos/kagan-sh/kagan/releases/latest --jq .tagName)
+          gh release download "$tag" --repo kagan-sh/kagan --pattern 'kagan_*_amd64.deb'
+          dpkg-deb -x kagan_*.deb deb
+          echo "$PWD/deb/usr/bin" >> "$GITHUB_PATH"
+      - name: Install kg
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p "$RUNNER_TEMP/kg"
+          cd "$RUNNER_TEMP/kg"
+          tag=$(gh api repos/kagan-sh/kagan/releases/latest --jq .tagName)
+          gh release download "$tag" --repo kagan-sh/kagan --pattern 'kagan_*_universal.app.tar.gz'
+          tar -xzf kagan_*.app.tar.gz
+          echo "$PWD/kagan.app/Contents/MacOS" >> "$GITHUB_PATH"
+      - name: Install kg
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $tag = gh api repos/kagan-sh/kagan/releases/latest --jq .tagName
+          New-Item -ItemType Directory -Force -Path kg | Out-Null
+          gh release download $tag --repo kagan-sh/kagan --pattern 'kagan_*_x64.exe' --dir kg
+          $installer = Get-ChildItem kg -Filter '*.exe' | Select-Object -First 1
+          Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait
+          $kg = $null
+          for ($i = 0; $i -lt 60 -and -not $kg; $i++) {
+            Start-Sleep -Milliseconds 500
+            $kg = @("$env:LOCALAPPDATA\kagan\kg.exe", "$env:ProgramFiles\kagan\kg.exe") |
+              Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $kg) { throw 'kg.exe was not found after the install' }
+          Split-Path $kg | Out-File -FilePath $env:GITHUB_PATH -Append
+      - name: Check the plugin
+        if: runner.os != 'Linux'
+        env:
+          KG_NO_START: "1"
+        run: kg plugin check .
+      - name: Check the plugin
+        if: runner.os == 'Linux'
+        env:
+          KG_NO_START: "1"
+        run: xvfb-run -a kg plugin check .
