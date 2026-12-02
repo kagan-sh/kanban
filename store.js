@@ -346,7 +346,7 @@ export function moveTicket(id, wanted, resolution = "done") {
     for (const threadId of archive) {
       try {
         await threads.archive(threadId);
-      } catch (error) {
+      } catch {
         failed.push(threadId);
         await run("UPDATE ticket_thread SET archived_by_done = 0 WHERE thread_id = ?", [threadId]);
       }
