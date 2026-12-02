@@ -8,5 +8,5 @@
 
 ## Test plan
 
-- [ ] `node --test`
+- [ ] `node --test "**/*.test.js"`
 - [ ] `kg plugin check .`

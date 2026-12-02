@@ -24,7 +24,7 @@ jobs:
         with:
           node-version: "24"
       - name: Run the tests
-        run: node --test
+        run: node --test "**/*.test.js"
       - name: Install kg
         if: runner.os == 'Linux'
         run: |
