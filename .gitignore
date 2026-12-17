@@ -2,3 +2,4 @@ gpui-kit.d.ts
 kagan.d.ts
 kagan-page.d.ts
 .qa/
+node_modules/
