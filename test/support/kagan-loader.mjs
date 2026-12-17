@@ -4,9 +4,7 @@ const modules = {
   "kagan/host": "./kagan-host.js",
   "kagan/process": "./kagan-process.js",
   "kagan/jobs": "./kagan-jobs.js",
-  "gpui-kit": "./gpui-kit.js",
-  "gpui-base": "./gpui-base.js",
-  "gpui-component": "./gpui-component.js",
+  "kagan/panel": "./kagan-panel.js",
 };
 
 export async function resolve(specifier, context, next) {

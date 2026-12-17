@@ -22,6 +22,8 @@ status of its threads.
 
 ## Install
 
+Needs kagan 0.27.0 or later.
+
 ```sh
 kg plugin install git:https://github.com/kagan-sh/kanban@main
 ```
