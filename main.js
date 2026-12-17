@@ -7,7 +7,6 @@ import { cli } from "./cli.js";
 import * as store from "./store.js";
 import * as handoff from "./handoff.js";
 import * as busy from "./busy.js";
-export { SidebarList } from "./views.js";
 
 /** A thread a ticket's thread started joins that ticket, unless it is already on another. */
 export async function joinParentTicket(threadId) {
