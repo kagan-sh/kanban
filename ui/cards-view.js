@@ -2,7 +2,7 @@
 // Board card renderers.
 import { AGE_WARN_DAYS, daysInStage } from "../rules.js";
 import { criteriaLine, needsYou, openBlockers, pendingMoveControls, subTicketLine, threadStatusLine } from "../model.js";
-import { HANDING_OFF, cardPreview } from "../view-model.js";
+import { HANDING_OFF, cardPreview, statusWord } from "../view-model.js";
 import { button, chip, el, menuControl, statusMark, textButton, tiny } from "./dom.js";
 
 const STAGE_TITLES = { backlog: "Backlog", "in-progress": "In progress", review: "Review", done: "Done" };
@@ -184,7 +184,7 @@ function cardThreads(ctx, t) {
     row.dataset.drag = `thread:${thread.id}`;
     row.draggable = true;
     if (ctx.ui.drag && ctx.ui.drag.kind === "thread" && ctx.ui.drag.id === thread.id) row.classList.add("dimmed");
-    row.append(statusMark(thread.status, thread.status));
+    row.append(statusMark(thread.status, statusWord(thread.status)));
     row.append(textButton({
       id: `card-thread:${thread.id}`,
       label: thread.title,

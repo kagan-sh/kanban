@@ -26,7 +26,8 @@ export function parseInline(source) {
   };
   for (let index = 0; index < text.length;) {
     const rest = text.slice(index);
-    if (rest.startsWith("`")) {
+    const ch = text[index];
+    if (ch === "`") {
       const end = text.indexOf("`", index + 1);
       if (end > index + 1) {
         flush();
@@ -45,36 +46,31 @@ export function parseInline(source) {
         continue;
       }
     }
-    if (rest.startsWith("*") || rest.startsWith("_")) {
-      const marker = rest[0];
-      const end = text.indexOf(marker, index + 1);
-      if (end > index + 1 && !/\s/.test(text[index + 1] ?? "")) {
+    if ((ch === "*" || ch === "_") && !/\s/.test(text[index + 1] ?? "")) {
+      const end = text.indexOf(ch, index + 1);
+      if (end > index + 1) {
         flush();
         out.push({ type: "em", children: parseInline(text.slice(index + 1, end)) });
         index = end + 1;
         continue;
       }
     }
-    if (rest.startsWith("[")) {
+    if (ch === "[") {
       const close = rest.indexOf("](");
-      if (close > 0) {
-        const end = rest.indexOf(")", close + 2);
-        if (end > close + 2) {
-          flush();
-          const label = rest.slice(1, close);
-          const url = rest.slice(close + 2, end);
-          out.push({ type: "link", url, children: parseInline(label) });
-          index += end + 1;
-          continue;
-        }
+      const end = close > 0 ? rest.indexOf(")", close + 2) : -1;
+      if (close > 0 && end > close + 2) {
+        flush();
+        out.push({ type: "link", url: rest.slice(close + 2, end), children: parseInline(rest.slice(1, close)) });
+        index += end + 1;
+        continue;
       }
     }
-    if (rest.startsWith("\\") && index + 1 < text.length) {
+    if (ch === "\\" && index + 1 < text.length) {
       buffer += text[index + 1];
       index += 2;
       continue;
     }
-    buffer += text[index];
+    buffer += ch;
     index += 1;
   }
   flush();
@@ -93,61 +89,56 @@ export function parseMarkdown(source) {
   const lines = String(source ?? "").replace(/\r\n?/g, "\n").split("\n");
   /** @type {Block[]} */
   const blocks = [];
-  let index = 0;
-  while (index < lines.length) {
-    const line = lines[index];
-    if (!line.trim()) { index += 1; continue; }
+  let at = 0;
+  while (at < lines.length) {
+    const line = lines[at];
+    if (!line.trim()) { at += 1; continue; }
     const fence = FENCE.exec(line);
     if (fence) {
-      const lang = fence[1].trim();
       const body = [];
-      index += 1;
-      while (index < lines.length && !/^\s*```/.test(lines[index])) { body.push(lines[index]); index += 1; }
-      if (index < lines.length) index += 1;
-      blocks.push({ type: "code", lang, text: body.join("\n") });
+      for (at += 1; at < lines.length && !/^\s*```/.test(lines[at]); at += 1) body.push(lines[at]);
+      if (at < lines.length) at += 1;
+      blocks.push({ type: "code", lang: fence[1].trim(), text: body.join("\n") });
       continue;
     }
     const heading = HEADING.exec(line);
     if (heading) {
       blocks.push({ type: "heading", level: heading[1].length, children: parseInline(heading[2]) });
-      index += 1;
+      at += 1;
       continue;
     }
-    if (HR.test(line)) { blocks.push({ type: "hr" }); index += 1; continue; }
+    if (HR.test(line)) { blocks.push({ type: "hr" }); at += 1; continue; }
     if (/^\s*>/.test(line)) {
       const body = [];
-      while (index < lines.length && /^\s*>/.test(lines[index])) { body.push(lines[index].replace(/^\s*>\s?/, "")); index += 1; }
+      for (; at < lines.length && /^\s*>/.test(lines[at]); at += 1) body.push(lines[at].replace(/^\s*>\s?/, ""));
       blocks.push({ type: "blockquote", children: parseMarkdown(body.join("\n")) });
       continue;
     }
-    const bullet = BULLET.exec(line);
-    const ordered = ORDERED.exec(line);
-    if (bullet || ordered) {
-      const isOrdered = Boolean(ordered && !bullet);
-      const pattern = isOrdered ? ORDERED : BULLET;
-      /** @type {{checked: boolean | null, children: Inline[]}[]} */
+    const ordered = !BULLET.test(line) && Boolean(ORDERED.test(line));
+    if (BULLET.test(line) || ordered) {
+      const pattern = ordered ? ORDERED : BULLET;
       const items = [];
-      while (index < lines.length) {
-        const found = pattern.exec(lines[index]);
+      for (; at < lines.length; at += 1) {
+        const found = pattern.exec(lines[at]);
         if (!found) break;
-        const body = isOrdered ? found[2] : found[1];
+        const body = ordered ? found[2] : found[1];
         const task = TASK.exec(body);
-        if (task) items.push({ checked: task[1] !== " ", children: parseInline(task[2]) });
-        else items.push({ checked: null, children: parseInline(body) });
-        index += 1;
+        items.push({
+          checked: task ? task[1] !== " " : null,
+          children: parseInline(task ? task[2] : body),
+        });
       }
-      blocks.push({ type: "list", ordered: isOrdered, items });
+      blocks.push({ type: "list", ordered, items });
       continue;
     }
     const paragraph = [];
-    while (index < lines.length && lines[index].trim()
-      && !HEADING.test(lines[index]) && !FENCE.test(lines[index]) && !HR.test(lines[index])
-      && !BULLET.test(lines[index]) && !ORDERED.test(lines[index]) && !/^\s*>/.test(lines[index])) {
-      paragraph.push(lines[index].trim());
-      index += 1;
+    while (at < lines.length && lines[at].trim() && !HEADING.test(lines[at]) && !FENCE.test(lines[at])
+      && !HR.test(lines[at]) && !BULLET.test(lines[at]) && !ORDERED.test(lines[at]) && !/^\s*>/.test(lines[at])) {
+      paragraph.push(lines[at].trim());
+      at += 1;
     }
     if (paragraph.length) blocks.push({ type: "paragraph", children: parseInline(paragraph.join("\n")) });
-    else index += 1;
+    else at += 1;
   }
   return blocks;
 }

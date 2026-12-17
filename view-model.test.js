@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   HANDING_OFF, STATUS_WORD, cardPreview, commentAuthor, looseThreads, onBoard, rowActions,
-  stamp, threadShown, threadStatusWord, ticketCount, ticketsIn, waitingTickets, withOtherThreads,
+  stamp, statusWord, ticketCount, ticketsIn, waitingTickets, withOtherThreads,
 } from "./view-model.js";
 
 const ticket = (extra = {}) => ({
@@ -74,14 +74,13 @@ test("a stage history time reads as a short date and a 24-hour time", () => {
   assert.equal(stamp(Number.NaN), "");
 });
 
-test("thread helpers expose status words, authors and shown state", () => {
+test("status words, authors and handoff states", () => {
   assert.equal(HANDING_OFF.has("handing-off"), true);
   assert.equal(STATUS_WORD.unread, "New reply");
-  assert.equal(threadShown("t1", "t2", ["t1"]), true);
-  assert.equal(threadStatusWord(thread({ id: "t1", status: "active" }), ["t1"]), "working");
-  assert.equal(threadStatusWord(thread({ id: "t1", status: "error" }), []), "failed");
-  assert.equal(threadStatusWord(thread({ id: "t1", lastReadAt: 0, latestAttentionAt: 2 }), []), "unread");
-  assert.equal(threadStatusWord(thread({ id: "t1", status: "idle" }), []), null);
+  assert.equal(statusWord("active"), "Working");
+  assert.equal(statusWord("error"), "Failed");
+  assert.equal(statusWord("idle"), "Idle");
+  assert.equal(statusWord("what"), "what");
   assert.equal(commentAuthor({ githubLogin: "octo" }), "@octo on GitHub");
   assert.equal(commentAuthor({ persona: "implementer" }), "implementer");
   assert.equal(commentAuthor({ threadId: "thr_1" }), "thr_1");

@@ -1,5 +1,6 @@
 // @ts-check
 // Small DOM helpers shared by the board and list pages.
+import { statusWord } from "../view-model.js";
 
 /**
  * @template {keyof HTMLElementTagNameMap} K
@@ -11,15 +12,6 @@ export function el(tag, className, text) {
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
-}
-
-/** @param {Element} parent @param {...(Node | string | null | undefined | (Node | string | null | undefined)[])} children */
-export function append(parent, ...children) {
-  for (const child of children.flat()) {
-    if (child == null || child === "") continue;
-    parent.append(child);
-  }
-  return parent;
 }
 
 /** @param {object} options */
@@ -71,7 +63,7 @@ export function statusMark(status, label) {
   const node = el("span", "kagan-status");
   node.dataset.status = status;
   node.setAttribute("role", "img");
-  node.setAttribute("aria-label", label ?? status);
+  node.setAttribute("aria-label", label ?? statusWord(status));
   return node;
 }
 
@@ -90,11 +82,74 @@ function enabledMenuItems(menu) {
 }
 
 /**
+ * Build a `.kagan-menu` with item handling and arrow/Home/End/Escape keys.
+ * @param {object} options
+ * @param {string} options.key
+ * @param {any[]} options.items
+ * @param {any} options.ui
+ * @param {() => void} options.render
+ * @param {string} [options.triggerId]
+ * @param {string} [options.className]
+ */
+export function inlineMenu({ key, items, ui, render, triggerId, className = "" }) {
+  const menu = el("div", `kagan-menu ${className}`.trim());
+  menu.setAttribute("role", "menu");
+  menu.dataset.menuKey = key;
+  for (const item of items) {
+    if (item.separator) {
+      menu.append(el("div", "menu-separator"));
+      continue;
+    }
+    const entry = el("button", "kagan-menu-item");
+    entry.type = "button";
+    entry.setAttribute("role", "menuitem");
+    if (item.id) entry.id = item.id;
+    entry.textContent = item.label;
+    if (item.disabled) {
+      entry.disabled = true;
+      entry.setAttribute("aria-disabled", "true");
+    }
+    entry.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (entry.disabled) return;
+      ui.menu = null;
+      item.onSelect();
+      render();
+    });
+    menu.append(entry);
+  }
+  menu.addEventListener("click", (event) => event.stopPropagation());
+  menu.addEventListener("keydown", (event) => {
+    const entries = enabledMenuItems(menu);
+    if (!entries.length) return;
+    const at = entries.findIndex((item) => item === document.activeElement);
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      event.stopPropagation();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      const next = at < 0 ? (step > 0 ? 0 : entries.length - 1) : (at + step + entries.length) % entries.length;
+      entries[next].focus();
+    } else if (event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      event.stopPropagation();
+      entries[event.key === "Home" ? 0 : entries.length - 1].focus();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      ui.menu = null;
+      if (triggerId) ui.pendingFocusId = triggerId;
+      render();
+    }
+  });
+  return menu;
+}
+
+/**
  * A trigger button and its `.kagan-menu`, with arrow/Home/End/Enter/Escape keyboard handling.
  * @param {object} options
  */
 export function menuControl(options) {
-  const { key, id, label, title, ariaLabel, items, ui, render, className = "", triggerKey = "" } = options;
+  const { key, id, label, title, ariaLabel, items, ui, render, className = "" } = options;
   const open = ui.menu === key;
   const anchor = el("div", "menu-anchor");
   const trigger = el("button", `kagan-button menu-trigger ${className}`.trim());
@@ -128,59 +183,7 @@ export function menuControl(options) {
     }
   });
   anchor.append(trigger);
-  if (open) {
-    const menu = el("div", "kagan-menu");
-    menu.setAttribute("role", "menu");
-    menu.dataset.menuKey = key;
-    if (triggerKey) menu.dataset.triggerKey = triggerKey;
-    for (const item of items) {
-      if (item.separator) {
-        menu.append(el("div", "menu-separator"));
-        continue;
-      }
-      const entry = el("button", "kagan-menu-item");
-      entry.type = "button";
-      entry.setAttribute("role", "menuitem");
-      if (item.id) entry.id = item.id;
-      entry.textContent = item.label;
-      if (item.disabled) {
-        entry.disabled = true;
-        entry.setAttribute("aria-disabled", "true");
-      }
-      entry.addEventListener("click", (event) => {
-        event.stopPropagation();
-        if (entry.disabled) return;
-        ui.menu = null;
-        item.onSelect();
-        render();
-      });
-      menu.append(entry);
-    }
-    menu.addEventListener("click", (event) => event.stopPropagation());
-    menu.addEventListener("keydown", (event) => {
-      const entries = enabledMenuItems(menu);
-      if (!entries.length) return;
-      const at = entries.findIndex((item) => item === document.activeElement);
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        event.preventDefault();
-        event.stopPropagation();
-        const step = event.key === "ArrowDown" ? 1 : -1;
-        const next = at < 0 ? (step > 0 ? 0 : entries.length - 1) : (at + step + entries.length) % entries.length;
-        entries[next].focus();
-      } else if (event.key === "Home" || event.key === "End") {
-        event.preventDefault();
-        event.stopPropagation();
-        entries[event.key === "Home" ? 0 : entries.length - 1].focus();
-      } else if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        ui.menu = null;
-        ui.pendingFocusId = id;
-        render();
-      }
-    });
-    anchor.append(menu);
-  }
+  if (open) anchor.append(inlineMenu({ key, items, ui, render, triggerId: id }));
   return anchor;
 }
 

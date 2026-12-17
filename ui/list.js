@@ -1,9 +1,9 @@
 // @ts-check
 // The sidebar list page: the replaceable threads slot. Receives pushed snapshots; never polls.
 import { sidebarRows } from "../model.js";
-import { rowActions, withOtherThreads } from "../view-model.js";
-import { agentMark } from "../agents.js";
-import { applyPendingFocus, captureFocus, el, restoreFocus, stageGlyph, textButton, tiny } from "./dom.js";
+import { rowActions, statusWord, withOtherThreads } from "../view-model.js";
+import { applyPendingFocus, captureFocus, el, inlineMenu, restoreFocus, stageGlyph, textButton, tiny } from "./dom.js";
+import { agentGlyph } from "./agent-marks.js";
 
 const root = /** @type {HTMLElement} */ (document.getElementById("app"));
 const ui = {
@@ -69,14 +69,13 @@ function render() {
   const scroll = el("div", "list-scroll");
   const listNode = el("div", "sidebar-list");
   listNode.id = "kanban-sidebar";
+  listNode.setAttribute("role", "list");
+  listNode.setAttribute("aria-label", "Ticket list");
   const rows = visibleRows();
   for (const row of rows) {
     if (row.project) listNode.append(projectRow(row));
     else if (row.kind === "other") listNode.append(otherRow(row));
-    else {
-      listNode.append(itemRow(row));
-      if (ui.menu === `row:${row.id}`) listNode.append(rowMenu(row));
-    }
+    else listNode.append(itemRow(row));
   }
   scroll.append(listNode);
   root.append(scroll);
@@ -130,31 +129,34 @@ function projectRow(row) {
   const folded = ui.collapsed.has(row.id);
   const node = el("div", "project-row");
   node.id = `project:${row.id}`;
-  node.tabIndex = 0;
-  node.setAttribute("role", "button");
-  node.setAttribute("aria-expanded", String(!folded));
-  node.addEventListener("click", (event) => {
-    if (event.target instanceof Element && event.target.closest("button")) return;
-    toggleCollapsed(row.id);
-  });
-  node.addEventListener("keydown", (event) => {
-    if (event.target !== node) return;
-    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleCollapsed(row.id); }
-  });
-  node.append(el("span", "chevron", folded ? "▸" : "▾"));
-  node.append(el("span", "project-name", row.project.name));
-  if (row.needs > 0) node.append(el("span", "badge", String(row.needs)));
+  node.setAttribute("role", "listitem");
+  const fold = el("button", "kagan-button text-action project-fold");
+  fold.type = "button";
+  fold.id = `fold:${row.id}`;
+  fold.setAttribute("aria-expanded", String(!folded));
+  fold.setAttribute("aria-label", `${folded ? "Show" : "Hide"} ${row.project.name} rows`);
+  fold.append(el("span", "chevron", folded ? "▸" : "▾"), el("span", "project-name", row.project.name));
+  fold.addEventListener("click", () => toggleCollapsed(row.id));
+  node.append(fold);
+  if (row.needs > 0) {
+    const badge = el("span", "badge", String(row.needs));
+    badge.setAttribute("aria-label", `${row.needs} ${row.needs === 1 ? "ticket needs" : "tickets need"} you`);
+    node.append(badge);
+  }
   const focus = textButton({
-    id: "sidebar-focus",
+    id: `focus:${row.id}`,
     label: ui.onlyNeeds ? "Focus on" : "Focus",
+    ariaLabel: `Focus ${row.project.name} rows`,
     className: `header-action${ui.onlyNeeds ? " lit" : ""}`,
     title: ui.onlyNeeds ? "Show only rows that need you" : "Focus on rows that need you",
     onClick: () => toggleOnlyNeeds(),
   });
+  focus.setAttribute("aria-pressed", String(ui.onlyNeeds));
   node.append(focus);
   node.append(textButton({
     id: `board:${row.id}`,
     label: "Board",
+    ariaLabel: `Open ${row.project.name} board`,
     className: "header-action",
     title: "Open the board",
     onClick: () => void sendAction("openRow", { projectId: row.project.id, ticketId: null }),
@@ -167,43 +169,19 @@ function otherRow(row) {
   const folded = ui.collapsed.has(row.id);
   const node = el("div", "other-row");
   node.id = row.id;
-  node.tabIndex = 0;
-  node.setAttribute("role", "button");
-  node.setAttribute("aria-expanded", String(!folded));
-  node.addEventListener("click", () => toggleCollapsed(row.id));
-  node.addEventListener("keydown", (event) => {
-    if (event.target !== node) return;
-    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleCollapsed(row.id); }
-  });
-  node.append(el("span", "chevron", folded ? "▸" : "▾"));
-  node.append(el("span", "other-name", "Other threads"));
-  node.append(el("span", "trailing", String(row.count)));
+  node.setAttribute("role", "listitem");
+  const fold = el("button", "kagan-button text-action other-fold");
+  fold.type = "button";
+  fold.id = `fold:${row.id}`;
+  fold.setAttribute("aria-expanded", String(!folded));
+  fold.setAttribute("aria-label", `${folded ? "Show" : "Hide"} other threads`);
+  fold.append(el("span", "chevron", folded ? "▸" : "▾"), el("span", "other-name", "Other threads"));
+  fold.addEventListener("click", () => toggleCollapsed(row.id));
+  node.append(fold);
+  const count = el("span", "trailing", String(row.count));
+  count.setAttribute("aria-label", `${row.count} ${row.count === 1 ? "thread" : "threads"}`);
+  node.append(count);
   return node;
-}
-
-/** @param {string} agent */
-function agentGlyph(agent) {
-  if (!agentMark(agent)) return null;
-  const NS = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("viewBox", "0 0 16 16");
-  svg.setAttribute("aria-hidden", "true");
-  const box = document.createElementNS(NS, "rect");
-  box.setAttribute("x", "1.5");
-  box.setAttribute("y", "2.5");
-  box.setAttribute("width", "13");
-  box.setAttribute("height", "11");
-  box.setAttribute("rx", "2");
-  box.setAttribute("fill", "none");
-  box.setAttribute("stroke", "currentColor");
-  box.setAttribute("stroke-width", "1.2");
-  svg.append(box);
-  const line = document.createElementNS(NS, "path");
-  line.setAttribute("d", "M4.5 6.5h4M4.5 9.5h6");
-  line.setAttribute("stroke", "currentColor");
-  line.setAttribute("stroke-width", "1.2");
-  svg.append(line);
-  return svg;
 }
 
 /** @param {any} row @param {any} ticket */
@@ -227,39 +205,20 @@ function leadMark(row, ticket) {
 function statusMark(thread) {
   if (!thread) return null;
   const box = el("span", "trailing");
+  let label = "";
   if (thread.status === "starting" || snapshot.busyIds.includes(thread.id)) {
     box.append(el("span", "spinner"));
+    label = statusWord(thread.status === "starting" ? "starting" : "active");
   } else if (thread.status === "error") {
     box.append(el("span", "failed-bang", "!"));
+    label = statusWord("error");
   } else if ((thread.lastReadAt ?? 0) < (thread.latestAttentionAt ?? 0)) {
     box.append(el("span", "unread-dot"));
+    label = statusWord("unread");
   } else return null;
+  box.setAttribute("role", "img");
+  box.setAttribute("aria-label", label);
   return box;
-}
-
-function attachMenuKeyboard(menu, key, triggerId) {
-  menu.addEventListener("keydown", (event) => {
-    const entries = [...menu.querySelectorAll(".kagan-menu-item")].filter((item) => !item.disabled && item.getAttribute("aria-disabled") !== "true");
-    if (!entries.length) return;
-    const at = entries.indexOf(document.activeElement);
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      event.stopPropagation();
-      const step = event.key === "ArrowDown" ? 1 : -1;
-      const next = at < 0 ? (step > 0 ? 0 : entries.length - 1) : (at + step + entries.length) % entries.length;
-      entries[next].focus();
-    } else if (event.key === "Home" || event.key === "End") {
-      event.preventDefault();
-      event.stopPropagation();
-      entries[event.key === "Home" ? 0 : entries.length - 1].focus();
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      ui.menu = null;
-      ui.pendingFocusId = triggerId;
-      render();
-    }
-  });
 }
 
 /** @param {any} row */
@@ -268,42 +227,39 @@ function itemRow(row) {
   const current = row.id === ui.selected
     || (row.thread != null && isShown(row.thread.id))
     || (ticket != null && !ui.expanded.has(row.id) && (row.threads ?? []).some((thread) => isShown(thread.id)));
+  const item = el("div", "sidebar-row-item");
+  item.id = `row:${row.id}`;
+  item.setAttribute("role", "listitem");
   const node = el("div", `sidebar-row${current ? " current" : ""}`);
-  node.id = `row:${row.id}`;
-  node.tabIndex = 0;
-  node.setAttribute("role", "button");
-  node.setAttribute("aria-label", ticket ? `#${ticket.number} ${ticket.title}` : row.thread.title);
   node.style.paddingLeft = `${Math.min(1 + (row.depth ?? 0), 3) * 12}px`;
-  node.addEventListener("click", (event) => {
-    if (event.target instanceof Element && event.target.closest("button")) return;
+  const title = ticket ? `#${ticket.number} ${ticket.title}` : row.thread.title;
+  const open = el("button", "kagan-button text-action row-open");
+  open.type = "button";
+  open.id = `row-open:${row.id}`;
+  open.setAttribute("aria-label", title);
+  open.append(leadMark(row, ticket));
+  if (ticket) open.append(el("span", "row-number", `#${ticket.number}`));
+  open.append(el("span", "row-title", ticket ? ticket.title : row.thread.title));
+  if (ticket?.proposed) open.append(el("span", "pill", "Proposed"));
+  open.addEventListener("click", () => {
     ui.selected = row.id;
     openRow(row);
     render();
   });
-  node.addEventListener("keydown", (event) => {
-    if (event.target !== node) return;
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      ui.selected = row.id;
-      openRow(row);
-      render();
-    }
-  });
-  node.append(leadMark(row, ticket));
-  if (ticket) node.append(el("span", "row-number", `#${ticket.number}`));
-  node.append(el("span", "row-title", ticket ? ticket.title : row.thread.title));
-  if (ticket?.proposed) node.append(el("span", "pill", "Proposed"));
+  node.append(open);
   const mark = statusMark(row.thread);
   if (mark) node.append(mark);
   if ((row.threads?.length ?? 0) > 1) {
-    const open = ui.expanded.has(row.id);
+    const expanded = ui.expanded.has(row.id);
     const expand = el("button", "kagan-button text-action row-expand");
     expand.type = "button";
     expand.id = `expand:${row.id}`;
-    expand.textContent = `${row.threads.length} ${open ? "▾" : "▸"}`;
+    expand.textContent = `${row.threads.length} ${expanded ? "▾" : "▸"}`;
+    expand.setAttribute("aria-expanded", String(expanded));
+    expand.setAttribute("aria-label", `${expanded ? "Hide" : "Show"} ${row.threads.length} threads`);
     expand.addEventListener("click", (event) => {
       event.stopPropagation();
-      if (open) ui.expanded.delete(row.id);
+      if (expanded) ui.expanded.delete(row.id);
       else ui.expanded.add(row.id);
       render();
     });
@@ -315,7 +271,7 @@ function itemRow(row) {
   trigger.id = `row-menu:${row.id}`;
   trigger.textContent = "···";
   trigger.title = "Row actions";
-  trigger.setAttribute("aria-label", `Row actions for ${ticket ? `#${ticket.number} ${ticket.title}` : row.thread.title}`);
+  trigger.setAttribute("aria-label", `Row actions for ${title}`);
   trigger.setAttribute("aria-haspopup", "menu");
   trigger.setAttribute("aria-expanded", String(openMenu));
   trigger.addEventListener("click", (event) => {
@@ -335,46 +291,36 @@ function itemRow(row) {
     }
   });
   node.append(trigger);
-  return node;
-}
-
-/** @param {any} row */
-function rowMenu(row) {
-  const wrap = el("div", "row-menu-wrap");
-  const menu = el("div", "kagan-menu inline-row-menu");
-  menu.setAttribute("role", "menu");
-  menu.dataset.menuKey = `row:${row.id}`;
-  const actions = rowActions(row);
-  actions.forEach((action, index) => {
-    if (index > 0) menu.append(el("div", "menu-separator"));
-    const entry = el("button", "kagan-menu-item");
-    entry.type = "button";
-    entry.id = `row-action:${action.id}:${row.id}`;
-    entry.setAttribute("role", "menuitem");
-    entry.textContent = action.label;
-    entry.addEventListener("click", (event) => {
-      event.stopPropagation();
-      ui.menu = null;
-      render();
-      void sendAction("rowAction", {
-        action: action.id,
-        threadIds: action.threadIds,
-        pinned: action.pinned,
-        projectId: action.projectId,
-        ticketId: action.ticketId,
+  item.append(node);
+  if (openMenu) {
+    const items = [];
+    rowActions(row).forEach((action, index) => {
+      if (index > 0) items.push({ separator: true });
+      items.push({
+        id: `row-action:${action.id}:${row.id}`,
+        label: action.label,
+        onSelect: () => {
+          void sendAction("rowAction", {
+            action: action.id,
+            threadIds: action.threadIds,
+            pinned: action.pinned,
+            projectId: action.projectId,
+            ticketId: action.ticketId,
+          });
+        },
       });
     });
-    menu.append(entry);
-  });
-  attachMenuKeyboard(menu, `row:${row.id}`, `row-menu:${row.id}`);
-  wrap.append(menu);
-  return wrap;
+    const wrap = el("div", "row-menu-wrap");
+    wrap.append(inlineMenu({ key: `row:${row.id}`, triggerId: trigger.id, className: "inline-row-menu", items, ui, render }));
+    item.append(wrap);
+  }
+  return item;
 }
 
 function onKey(event) {
   if (!snapshot) return;
   const target = event.target;
-  if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable=true]")) return;
+  if (target instanceof Element && target.closest("input, textarea, select, button, a, [contenteditable=true]")) return;
   const all = visibleRows();
   const rows = all.filter((row) => row.kind !== "other");
   if (!rows.length) return;
@@ -407,8 +353,6 @@ function onKey(event) {
 }
 
 root.tabIndex = 0;
-root.setAttribute("role", "list");
-root.setAttribute("aria-label", "Ticket list");
 root.addEventListener("keydown", onKey);
 root.addEventListener("pointerenter", () => {
   if (!snapshot) return;

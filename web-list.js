@@ -2,18 +2,11 @@
 // Plugin side of the list page: snapshots, actions and pushes. Nothing polls: the page requests
 // state once and hears changes pushed from store or context updates.
 import * as host from "kagan/host";
-import { post } from "kagan/panel";
 import * as threads from "kagan/threads";
 import * as store from "./store.js";
 import * as boardData from "./board-data.js";
 import { isBusy } from "./busy.js";
-
-const errText = (error) => error instanceof Error ? error.message : String(error);
-
-/** A log line without letting post rejections escape. */
-function push(panel, message) {
-  void post(panel, message).catch(() => {});
-}
+import { errorText, panelController } from "./web-panel.js";
 
 const LIST_PANEL = "list";
 
@@ -52,36 +45,13 @@ function listSnapshot() {
   };
 }
 
-let listPushScheduled = false;
-
-function scheduleListPush() {
-  if (listPushScheduled) return;
-  listPushScheduled = true;
-  Promise.resolve().then(() => {
-    listPushScheduled = false;
-    push(LIST_PANEL, { type: "state", state: listSnapshot() });
-  });
-}
-
-let listRefreshing = false;
-let listDirty = false;
-
-function scheduleListRefresh() {
-  if (listRefreshing) { listDirty = true; return; }
-  listRefreshing = true;
-  void (async () => {
-    try {
-      do {
-        listDirty = false;
-        await refreshListData();
-        scheduleListPush();
-      } while (listDirty);
-    } finally {
-      listRefreshing = false;
-    }
-  })();
-}
-
+const panel = panelController({
+  panel: LIST_PANEL,
+  state: list,
+  snapshot: listSnapshot,
+  refresh: refreshListData,
+});
+const { schedulePush: scheduleListPush, scheduleRefresh: scheduleListRefresh, act: listAct } = panel;
 
 async function refreshListData() {
   try {
@@ -90,7 +60,7 @@ async function refreshListData() {
     list.tickets = data.tickets;
     list.error = "";
   } catch (error) {
-    list.error = errText(error);
+    list.error = errorText(error);
   }
 }
 
@@ -108,24 +78,6 @@ async function ensureListInit() {
     throw error;
   });
   return list.initPromise;
-}
-
-async function listAct(fn) {
-  if (list.busy) return { ok: false, busy: true, state: listSnapshot() };
-  list.busy = true;
-  list.error = "";
-  let ok = true;
-  try {
-    await fn();
-    await refreshListData();
-  } catch (error) {
-    ok = false;
-    list.error = errText(error);
-  }
-  list.busy = false;
-  const state = listSnapshot();
-  scheduleListPush();
-  return ok ? { ok: true, state } : { ok: false, error: list.error, state };
 }
 
 /** @param {any} payload */

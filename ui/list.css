@@ -39,7 +39,6 @@ body {
   padding: 0 var(--space-sm);
   border-radius: var(--radius-md);
   color: var(--ink);
-  cursor: pointer;
   min-width: 0;
 }
 
@@ -52,11 +51,25 @@ body {
   background: var(--hover);
 }
 
-.project-row:focus-visible,
-.other-row:focus-visible,
-.sidebar-row:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
+.project-fold,
+.other-fold {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  text-align: left;
+}
+
+.project-fold:hover,
+.other-fold:hover {
+  background: transparent;
+  color: inherit;
 }
 
 .project-name {
@@ -128,6 +141,13 @@ body {
   color: var(--accent);
 }
 
+.sidebar-row-item {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+}
+
 .sidebar-row {
   display: flex;
   align-items: center;
@@ -139,7 +159,25 @@ body {
   border-radius: var(--radius-md);
   background: transparent;
   color: var(--ink);
-  cursor: pointer;
+}
+
+.row-open {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  text-align: left;
+  overflow: hidden;
+}
+
+.row-open:hover {
+  background: transparent;
 }
 
 .sidebar-row:hover {

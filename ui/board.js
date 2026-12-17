@@ -4,7 +4,7 @@
 import { AGE_WARN_DAYS } from "../rules.js";
 import { STAGES, TITLES, canNest, parseDrag, planMove, rankOrder, dropOnCard, dropOnColumn, dropOnLoose, ticketMatches } from "../model.js";
 import { looseThreads, ticketCount, ticketsIn, waitingTickets } from "../view-model.js";
-import { applyPendingFocus, button, captureFocus, el, menuControl, restoreFocus, textButton, tiny } from "./dom.js";
+import { applyPendingFocus, button, captureFocus, el, menuControl, restoreFocus, statusMark, textButton, tiny } from "./dom.js";
 import { renderCard } from "./cards-view.js";
 import { renderForm, requestIssues } from "./forms-view.js";
 import { renderTicketView } from "./ticket-view.js";
@@ -384,6 +384,13 @@ function prepare(form, ticketId, options = {}) {
 
 function openTicket(id) {
   ui.menu = null;
+  ui.form = null;
+  ui.section = "overview";
+  ui.editCommentId = null;
+  ui.commentDraft = "";
+  ui.pendingMove = null;
+  ui.dialog = null;
+  render();
   void sendAction("openTicket", { ticketId: id });
 }
 
@@ -807,7 +814,7 @@ function renderLoose(loose) {
     row.dataset.drag = `thread:${thread.id}`;
     row.draggable = true;
     if (ui.drag && ui.drag.kind === "thread" && ui.drag.id === thread.id) row.classList.add("dimmed");
-    row.append(statusMarkNode(thread.status));
+    row.append(statusMark(thread.status));
     row.append(textButton({
       id: `loose-open:${thread.id}`,
       label: thread.title,
@@ -851,15 +858,6 @@ function renderLoose(loose) {
   body.append(label);
   column.append(body);
   return column;
-}
-
-/** @param {string} status */
-function statusMarkNode(status) {
-  const node = el("span", "kagan-status");
-  node.dataset.status = status;
-  node.setAttribute("role", "img");
-  node.setAttribute("aria-label", status);
-  return node;
 }
 
 function applyDrop(decision) {

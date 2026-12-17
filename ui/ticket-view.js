@@ -2,7 +2,7 @@
 // The ticket page inside the board panel.
 import { KINDS, USER_STORY_WARNING, kindWord, looksLikeUserStory, startProblem } from "../rules.js";
 import { TITLES, canBlock, canNest, commentWhen, criteriaLine, descriptionPreview, threadStatusLine } from "../model.js";
-import { HANDING_OFF, STATUS_WORD, commentAuthor, stamp } from "../view-model.js";
+import { HANDING_OFF, STATUS_WORD, commentAuthor, stamp, statusWord } from "../view-model.js";
 import { ago, threadTree } from "../ui-model.js";
 import { button, el, menuControl, statusMark, textButton, tiny, warning } from "./dom.js";
 import { renderHandoffState, renderPendingMove, ticketMenuItems } from "./cards-view.js";
@@ -348,7 +348,7 @@ function renderThreads(ctx, t) {
     const joined = (t.links ?? []).find((item) => item.threadId === thread.id);
     const row = el("div", "row ticket-thread-row");
     row.style.paddingLeft = `calc(${depth} * 0.75rem)`;
-    row.append(statusMark(thread.status, thread.status));
+    row.append(statusMark(thread.status, statusWord(thread.status)));
     row.append(textButton({
       id: `ticket-thread:${thread.id}`,
       label: `${thread.title}${thread.projectId !== t.projectId ? ` · ${project?.name ?? thread.projectId}` : ""}${joined?.persona ? ` · ${joined.persona}` : ""}`,
@@ -403,10 +403,8 @@ function commentComposer(ctx, t, editing) {
   area.rows = 3;
   area.setAttribute("aria-label", editing ? "Edit comment" : "Add a comment");
   area.value = ui.commentDraft;
-  area.addEventListener("input", () => {
-    ui.commentDraft = area.value;
-    save.disabled = Boolean(ctx.snapshot.busy) || !area.value.trim();
-  });
+  const reason = el("div", "tiny form-reason");
+  reason.id = editing ? "edit-comment-reason" : "comment-reason";
   const row = el("div", "row end");
   if (editing) {
     row.append(textButton({
@@ -419,7 +417,6 @@ function commentComposer(ctx, t, editing) {
     id: "save-comment",
     label: editing ? "Save" : "Comment",
     className: "primary small",
-    disabled: Boolean(ctx.snapshot.busy) || !ui.commentDraft.trim(),
     onClick: async () => {
       const body = ui.commentDraft;
       const result = editing
@@ -432,8 +429,24 @@ function commentComposer(ctx, t, editing) {
       }
     },
   });
+  save.setAttribute("aria-describedby", reason.id);
+  const updateSave = () => {
+    const why = ctx.snapshot.busy
+      ? "Wait for the current action to finish."
+      : !area.value.trim()
+        ? (editing ? "Write a comment to save." : "Write a comment to post.")
+        : "";
+    save.disabled = Boolean(why);
+    reason.textContent = why;
+    reason.hidden = !why;
+  };
+  area.addEventListener("input", () => {
+    ui.commentDraft = area.value;
+    updateSave();
+  });
+  updateSave();
   row.append(save);
-  wrapper.append(area, row);
+  wrapper.append(area, reason, row);
   return wrapper;
 }
 

@@ -3,7 +3,20 @@
 import { STAGES, needsYou, sortColumn, threadMatches, ticketMatches, commentWhen } from "./model.js";
 
 export const HANDING_OFF = new Set(["handing-off", "running"]);
-export const STATUS_WORD = { error: "Failed", unread: "New reply" };
+export const STATUS_WORD = {
+  pending: "Pending",
+  idle: "Idle",
+  starting: "Starting",
+  active: "Working",
+  stopping: "Stopping",
+  error: "Failed",
+  unread: "New reply",
+};
+
+/** @param {string} status */
+export function statusWord(status) {
+  return STATUS_WORD[/** @type {keyof typeof STATUS_WORD} */ (status)] ?? String(status);
+}
 
 /** @param {{projectId: string}} ticket @param {string | null} projectId @param {Set<string>} shown */
 export function onBoard(ticket, projectId, shown) {
@@ -91,16 +104,3 @@ export function commentAuthor(comment) {
   return comment.githubLogin ? `@${comment.githubLogin} on GitHub` : comment.persona ?? comment.threadId ?? "You";
 }
 
-/** @param {string} threadId @param {string | null} threadIdOnScreen @param {string[]} [onScreen] */
-export function threadShown(threadId, threadIdOnScreen, onScreen = []) {
-  return threadId === threadIdOnScreen || onScreen.includes(threadId);
-}
-
-/** @param {any} thread @param {string[]} busyIds */
-export function threadStatusWord(thread, busyIds = []) {
-  if (!thread) return null;
-  if (thread.status === "starting" || busyIds.includes(thread.id)) return "working";
-  if (thread.status === "error") return "failed";
-  if ((thread.lastReadAt ?? 0) < (thread.latestAttentionAt ?? 0)) return "unread";
-  return null;
-}

@@ -90,16 +90,28 @@ function editFields(shell, ctx) {
       }
     },
   });
+  const reason = el("div", "tiny form-reason");
+  reason.id = "save-ticket-reason";
+  save.setAttribute("aria-describedby", reason.id);
   const updateSave = () => {
     const trimmed = form.title.trim();
-    save.disabled = Boolean(ctx.snapshot.busy) || !(trimmed.length > 0 && trimmed.length <= 200);
+    const why = ctx.snapshot.busy
+      ? "Wait for the current action to finish."
+      : !trimmed.length
+        ? "Enter a ticket title to save."
+        : trimmed.length > 200
+          ? "Keep the title to 200 characters or fewer."
+          : "";
+    save.disabled = Boolean(why);
+    reason.textContent = why;
+    reason.hidden = !why;
   };
   updateSave();
   shell.append(titleInput, titleWarning);
   shell.append(tiny("Description. A story needs a ## Acceptance criteria checklist to leave Backlog."));
   shell.append(descriptionInput);
   const actions = el("div", "form-actions");
-  actions.append(closeButton(ctx), save);
+  actions.append(reason, closeButton(ctx), save);
   shell.append(actions);
 }
 
@@ -162,14 +174,24 @@ function threadFields(shell, ctx) {
     }));
   }
   const canSubmit = form.kind === "start" || ui.sourceIds.size > 0;
+  const why = ctx.snapshot.busy
+    ? "Wait for the current action to finish."
+    : canSubmit
+      ? ""
+      : `Select at least one thread to ${form.kind === "consolidate" ? "consolidate" : "hand off"}.`;
   const submit = button({
     id: "submit-thread",
     label: form.kind === "start" ? "Start thread" : form.kind === "consolidate" ? "Consolidate" : "Hand off",
     className: "primary small",
-    disabled: Boolean(ctx.snapshot.busy) || !canSubmit,
+    disabled: Boolean(why),
     onClick: () => submitThread(ctx, take),
   });
-  actions.append(submit);
+  const reason = el("div", "tiny form-reason");
+  reason.id = "submit-thread-reason";
+  reason.textContent = why;
+  reason.hidden = !why;
+  submit.setAttribute("aria-describedby", reason.id);
+  actions.append(reason, submit);
   shell.append(actions);
 }
 

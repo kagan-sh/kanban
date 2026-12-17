@@ -333,10 +333,6 @@ body {
   opacity: 0.4;
 }
 
-.title-card-sub {
-  color: var(--muted);
-}
-
 .board-no-match,
 .board-empty-center {
   flex: 1;
@@ -355,10 +351,6 @@ body {
 
 .strong {
   font-weight: 600;
-}
-
-.foreground {
-  color: var(--ink);
 }
 
 .grow {

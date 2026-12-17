@@ -2,7 +2,6 @@
 // Plugin side of the board page: snapshots, actions and pushes. Nothing polls: the page requests
 // state once and hears changes pushed from store or context updates.
 import * as host from "kagan/host";
-import { post } from "kagan/panel";
 import * as threads from "kagan/threads";
 import * as store from "./store.js";
 import * as boardData from "./board-data.js";
@@ -11,13 +10,7 @@ import * as handoff from "./handoff.js";
 import { briefingOf } from "./briefing.js";
 import { listPersonas, stagePersona } from "./personas.js";
 import { moveWarning } from "./model.js";
-
-const errText = (error) => error instanceof Error ? error.message : String(error);
-
-/** A log line without letting post rejections escape. */
-function push(panel, message) {
-  void post(panel, message).catch(() => {});
-}
+import { errorText, panelController } from "./web-panel.js";
 
 const BOARD_PANEL = "board";
 
@@ -86,35 +79,14 @@ function boardSnapshot() {
 }
 
 
-let boardPushScheduled = false;
-
-function scheduleBoardPush() {
-  if (boardPushScheduled) return;
-  boardPushScheduled = true;
-  Promise.resolve().then(() => {
-    boardPushScheduled = false;
-    push(BOARD_PANEL, { type: "state", state: boardSnapshot() });
-  });
-}
-
-let boardRefreshing = false;
-let boardDirty = false;
-
-function scheduleBoardRefresh() {
-  if (boardRefreshing) { boardDirty = true; return; }
-  boardRefreshing = true;
-  void (async () => {
-    try {
-      do {
-        boardDirty = false;
-        await refreshBoard();
-        scheduleBoardPush();
-      } while (boardDirty);
-    } finally {
-      boardRefreshing = false;
-    }
-  })();
-}
+const panel = panelController({
+  panel: BOARD_PANEL,
+  state: board,
+  snapshot: boardSnapshot,
+  refresh: refreshBoard,
+  before: () => { board.note = ""; },
+});
+const { send, schedulePush: scheduleBoardPush, scheduleRefresh: scheduleBoardRefresh, act, actBackground } = panel;
 
 function rememberBoard() {
   return store.kvSet("board", JSON.stringify({
@@ -154,7 +126,7 @@ async function loadExtras(ticket) {
   }
   const pulse = host.settings().showPullRequests === false
     ? { pulls: [], error: null }
-    : await github.pullRequests(ticket).catch((error) => ({ pulls: [], error: errText(error) }));
+    : await github.pullRequests(ticket).catch((error) => ({ pulls: [], error: errorText(error) }));
   const ticketRepos = await store.listRepos(ticket.projectId);
   const changes = [];
   for (const thread of ticket.threads) {
@@ -210,7 +182,7 @@ async function refreshBoard() {
     board.rules = rules;
     board.error = "";
   } catch (error) {
-    board.error = errText(error);
+    board.error = errorText(error);
   }
   if (board.ticketId) {
     const before = board.ticket?.updatedAt;
@@ -220,7 +192,7 @@ async function refreshBoard() {
       const key = `${ticket.id}:${ticket.updatedAt}`;
       if (before !== ticket.updatedAt || board.extrasKey !== key) startExtras(ticket, key);
     } catch (error) {
-      board.error = `Couldn't read #${board.ticketId}: ${errText(error)}`;
+      board.error = `Couldn't read #${board.ticketId}: ${errorText(error)}`;
     }
   } else {
     board.ticket = null;
@@ -291,47 +263,6 @@ async function boardOnContext(value) {
   scheduleBoardPush();
 }
 
-async function act(fn) {
-  if (board.busy) return { ok: false, busy: true, state: boardSnapshot() };
-  board.busy = true;
-  board.error = "";
-  board.note = "";
-  let ok = true;
-  try {
-    await fn();
-    await refreshBoard();
-  } catch (error) {
-    ok = false;
-    board.error = errText(error);
-  }
-  board.busy = false;
-  const state = boardSnapshot();
-  scheduleBoardPush();
-  return ok ? { ok: true, state } : { ok: false, error: board.error, state };
-}
-
-function actBackground(fn, meta) {
-  if (board.busy) return;
-  board.busy = true;
-  board.error = "";
-  board.note = "";
-  scheduleBoardPush();
-  void (async () => {
-    let ok = true;
-    let error = "";
-    try {
-      await fn();
-      await refreshBoard();
-    } catch (caught) {
-      ok = false;
-      error = errText(caught);
-      board.error = error;
-    }
-    board.busy = false;
-    scheduleBoardPush();
-    push(BOARD_PANEL, { type: "result", ...meta, ok, error: error || undefined });
-  })();
-}
 
 /** @param {any} payload */
 async function prepareBoard(payload) {
@@ -349,7 +280,7 @@ async function prepareBoard(payload) {
     try {
       personas = await listPersonas();
     } catch (error) {
-      personaError = errText(error);
+      personaError = errorText(error);
     }
     const ticket = board.ticket && board.ticket.id === ticketId ? board.ticket : board.data.tickets.find((item) => item.id === ticketId);
     const stage = payload.personaStage ? String(payload.personaStage) : ticket?.stage ?? board.ticket?.stage ?? "backlog";
@@ -555,9 +486,9 @@ async function handleBoardAction(message) {
       void (async () => {
         try {
           const issues = await github.listIssues(projectId, { query: String(payload.query ?? ""), ...filters });
-          push(BOARD_PANEL, { type: "issues", token, issues, error: null });
+          send({ type: "issues", token, issues, error: null });
         } catch (error) {
-          push(BOARD_PANEL, { type: "issues", token, issues: [], error: errText(error) });
+          send({ type: "issues", token, issues: [], error: errorText(error) });
         }
       })();
       return { ok: true, state: boardSnapshot() };
