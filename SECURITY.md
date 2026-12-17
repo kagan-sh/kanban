@@ -14,6 +14,7 @@ The plugin asks for these powers at install:
 | `threads` | Reads the threads kagan lists, archives and unarchives a thread, starts a thread. |
 | `database` | Reads and writes the plugin's own SQLite file under `<kagan data>/plugins/dev.kagan.kanban/`. |
 | `process` | Runs the `gh` and `git` programs above. |
+| `openUrl` | Opens links in your browser: links in ticket descriptions, comments and pull requests. |
 
 The plugin reads one folder you choose, the personas folder, and never writes to it.
 It reads thread output and events to make handoffs and the briefing. The plugin makes no network

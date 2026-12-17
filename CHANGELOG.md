@@ -16,6 +16,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The entry uses kagan's ES module job loop (`kagan/jobs`), needs `"kagan": ">=0.27.0"`, and has no
   native UI imports. Page `openUrl` actions now use the explicit `openUrl` power.
 
+### Fixed
+- Sidebar rows keep a distinct mark for each bundled agent, expose listitem and button semantics
+  with named Focus/Board/fold controls, and status marks name the thread state in words.
+- Disabled Save, Submit thread and comment controls say why on screen, and placeholders use the
+  muted colour.
+- Opening the ticket already on screen from its menu returns to Overview and clears the open form.
+- README and SECURITY list the `openUrl` power (opens links in your browser).
+
 ## 0.2.0 — unreleased
 
 ### Changed
