@@ -178,8 +178,8 @@ test("ticket menu keyboard navigation moves a ticket", async (t) => {
   assert.equal(root.querySelector('[data-menu-key="ticket-menu:tkt_1"]'), null);
 });
 
-function listState({ collapsed = [], onlyNeeds = false, extraThreads = [] } = {}) {
-  const live = thread("thr_1", "prj_1", { title: "Reply", lastReadAt: 0, latestAttentionAt: 5, agent: "claude" });
+function listState({ collapsed = [], onlyNeeds = false, extraThreads = [], replyPinned = false } = {}) {
+  const live = thread("thr_1", "prj_1", { title: "Reply", lastReadAt: 0, latestAttentionAt: 5, agent: "claude", pinned: replyPinned });
   const tickets = [
     ticket("tkt_1", 1, { title: "Quiet", stage: "in-progress", links: [] }),
     ticket("tkt_2", 2, { title: "Needs", stage: "in-progress", links: [{ threadId: "thr_1", persona: null }] }),
@@ -246,6 +246,92 @@ test("list fold and Focus actions persist through state pushes", async (t) => {
   assert.equal(focused.document.getElementById("focus:prj_1")?.getAttribute("aria-pressed"), "true");
 });
 
+function currentListRow(document) {
+  const current = document.querySelector(".sidebar-row.current");
+  return current?.closest(".sidebar-row-item")?.id ?? null;
+}
+
+test("list arrows and n work with focus on a row button", async (t) => {
+  const { document, window, actions } = await mountList(t, listState());
+  const key = (name) => document.activeElement?.dispatchEvent(
+    new window.KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }),
+  );
+  const row = document.getElementById("row-open:tkt_2");
+  row?.focus();
+  row?.click();
+  await flush();
+  assert.equal(document.activeElement?.id, "row-open:tkt_2");
+  assert.equal(currentListRow(document), "row:tkt_2");
+  key("ArrowDown");
+  assert.equal(currentListRow(document), "row:tkt_1");
+  key("ArrowUp");
+  assert.equal(currentListRow(document), "row:tkt_2");
+  key("ArrowRight");
+  assert.ok(document.getElementById("row:child:thr_1"));
+  key("ArrowLeft");
+  assert.equal(document.getElementById("row:child:thr_1"), null);
+  key("ArrowDown");
+  assert.equal(currentListRow(document), "row:tkt_1");
+  const before = actions.length;
+  key("n");
+  await flush();
+  assert.equal(actions.length, before + 1);
+  assert.equal(actions.at(-1)?.name, "openRow");
+  assert.deepEqual(actions.at(-1)?.payload, { threadId: "thr_1" });
+  assert.equal(currentListRow(document), "row:tkt_2");
+});
+
+test("list row menu opens with ArrowDown and closes with Escape", async (t) => {
+  const { document, window } = await mountList(t, listState());
+  const trigger = document.getElementById("row-menu:tkt_2");
+  trigger?.focus();
+  trigger?.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+  assert.equal(document.activeElement?.textContent, "Pin");
+  document.activeElement?.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  assert.equal(document.querySelector(".kagan-menu-item"), null);
+  assert.equal(document.activeElement?.id, "row-menu:tkt_2");
+});
+
+test("list row menu runs Pin, Archive and Open ticket on board", async (t) => {
+  const { document, actions } = await mountList(t, listState());
+  const choose = async (label) => {
+    const trigger = document.getElementById("row-menu:tkt_2");
+    assert.equal(trigger?.getAttribute("aria-expanded"), "false");
+    trigger?.click();
+    assert.equal(document.getElementById("row-menu:tkt_2")?.getAttribute("aria-expanded"), "true");
+    const item = [...document.querySelectorAll(".kagan-menu-item")].find((node) => node.textContent === label);
+    assert.ok(item, `row menu has ${label}`);
+    item?.click();
+    await flush();
+    assert.equal(actions.at(-1)?.name, "rowAction");
+    assert.equal(document.getElementById("row-menu:tkt_2")?.getAttribute("aria-expanded"), "false");
+  };
+  await choose("Pin");
+  assert.equal(actions.at(-1)?.payload.action, "pin");
+  assert.deepEqual(actions.at(-1)?.payload.threadIds, ["thr_1"]);
+  assert.equal(actions.at(-1)?.payload.pinned, true);
+  await choose("Archive");
+  assert.equal(actions.at(-1)?.payload.action, "archive");
+  assert.deepEqual(actions.at(-1)?.payload.threadIds, ["thr_1"]);
+  await choose("Open ticket on board");
+  assert.equal(actions.at(-1)?.payload.action, "board");
+  assert.equal(actions.at(-1)?.payload.projectId, "prj_1");
+  assert.equal(actions.at(-1)?.payload.ticketId, "tkt_2");
+});
+
+test("list row menu offers Unpin for a pinned row", async (t) => {
+  const { document, actions } = await mountList(t, listState({ replyPinned: true }));
+  document.getElementById("row-menu:tkt_2")?.click();
+  const item = [...document.querySelectorAll(".kagan-menu-item")].find((node) => node.textContent === "Unpin");
+  assert.ok(item);
+  item?.click();
+  await flush();
+  assert.equal(actions.at(-1)?.name, "rowAction");
+  assert.equal(actions.at(-1)?.payload.action, "pin");
+  assert.deepEqual(actions.at(-1)?.payload.threadIds, ["thr_1"]);
+  assert.equal(actions.at(-1)?.payload.pinned, false);
+});
+
 test("list rows expose accessible names, listitems and distinct agent marks", async (t) => {
   const agents = ["claude", "codex", "gemini", "copilot", "opencode", "cursor-agent", "kimi"];
   const extra = agents.map((agent, index) => thread(`thr_a${index}`, "prj_1", { title: `Agent ${agent}`, agent, updatedAt: 2 }));
@@ -263,6 +349,13 @@ test("list rows expose accessible names, listitems and distinct agent marks", as
   assert.equal(status?.getAttribute("aria-label"), "New reply");
   const marks = [...root.querySelectorAll(".agent-mark svg")].map((svg) => svg.innerHTML);
   assert.equal(new Set(marks).size, agents.length);
+  const badge = document.getElementById("project:prj_1")?.querySelector(".badge");
+  assert.equal(badge?.getAttribute("role"), "img");
+  assert.equal(badge?.getAttribute("aria-label"), "1 ticket needs you");
+  const count = document.querySelector(".other-row .trailing");
+  assert.equal(count?.getAttribute("role"), "img");
+  assert.equal(count?.getAttribute("aria-label"), "7 threads");
+  assert.equal(root.tabIndex, -1);
 });
 
 test("ticket forms and comments explain disabled controls", async (t) => {

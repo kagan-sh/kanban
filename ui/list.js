@@ -2,7 +2,7 @@
 // The sidebar list page: the replaceable threads slot. Receives pushed snapshots; never polls.
 import { sidebarRows } from "../model.js";
 import { rowActions, statusWord, withOtherThreads } from "../view-model.js";
-import { applyPendingFocus, captureFocus, el, inlineMenu, restoreFocus, stageGlyph, textButton, tiny } from "./dom.js";
+import { applyPendingFocus, captureFocus, el, menuControl, restoreFocus, stageGlyph, textButton, tiny } from "./dom.js";
 import { agentGlyph } from "./agent-marks.js";
 
 const root = /** @type {HTMLElement} */ (document.getElementById("app"));
@@ -140,6 +140,7 @@ function projectRow(row) {
   node.append(fold);
   if (row.needs > 0) {
     const badge = el("span", "badge", String(row.needs));
+    badge.setAttribute("role", "img");
     badge.setAttribute("aria-label", `${row.needs} ${row.needs === 1 ? "ticket needs" : "tickets need"} you`);
     node.append(badge);
   }
@@ -179,6 +180,7 @@ function otherRow(row) {
   fold.addEventListener("click", () => toggleCollapsed(row.id));
   node.append(fold);
   const count = el("span", "trailing", String(row.count));
+  count.setAttribute("role", "img");
   count.setAttribute("aria-label", `${row.count} ${row.count === 1 ? "thread" : "threads"}`);
   node.append(count);
   return node;
@@ -267,51 +269,41 @@ function itemRow(row) {
   }
   const openMenu = ui.menu === `row:${row.id}`;
   const trigger = el("button", "kagan-button icon-button row-menu-trigger");
-  trigger.type = "button";
   trigger.id = `row-menu:${row.id}`;
-  trigger.textContent = "···";
-  trigger.title = "Row actions";
-  trigger.setAttribute("aria-label", `Row actions for ${title}`);
-  trigger.setAttribute("aria-haspopup", "menu");
-  trigger.setAttribute("aria-expanded", String(openMenu));
-  trigger.addEventListener("click", (event) => {
-    event.stopPropagation();
-    ui.menu = openMenu ? null : `row:${row.id}`;
-    if (!openMenu) ui.pendingMenuFocus = `row:${row.id}`;
-    else ui.pendingFocusId = trigger.id;
-    render();
-  });
-  trigger.addEventListener("keydown", (event) => {
-    if (!openMenu && event.key === "ArrowDown") {
-      event.preventDefault();
-      event.stopPropagation();
-      ui.menu = `row:${row.id}`;
-      ui.pendingMenuFocus = `row:${row.id}`;
-      render();
-    }
-  });
   node.append(trigger);
   item.append(node);
-  if (openMenu) {
-    const items = [];
-    rowActions(row).forEach((action, index) => {
-      if (index > 0) items.push({ separator: true });
-      items.push({
-        id: `row-action:${action.id}:${row.id}`,
-        label: action.label,
-        onSelect: () => {
-          void sendAction("rowAction", {
-            action: action.id,
-            threadIds: action.threadIds,
-            pinned: action.pinned,
-            projectId: action.projectId,
-            ticketId: action.ticketId,
-          });
-        },
-      });
+  const items = [];
+  rowActions(row).forEach((action, index) => {
+    if (index > 0) items.push({ separator: true });
+    items.push({
+      id: `row-action:${action.id}:${row.id}`,
+      label: action.label,
+      onSelect: () => {
+        void sendAction("rowAction", {
+          action: action.id,
+          threadIds: action.threadIds,
+          pinned: action.pinned,
+          projectId: action.projectId,
+          ticketId: action.ticketId,
+        });
+      },
     });
+  });
+  const menu = menuControl({
+    key: `row:${row.id}`,
+    id: trigger.id,
+    label: "···",
+    title: "Row actions",
+    ariaLabel: `Row actions for ${title}`,
+    trigger,
+    items,
+    ui,
+    render,
+    menuClassName: "inline-row-menu",
+  });
+  if (openMenu) {
     const wrap = el("div", "row-menu-wrap");
-    wrap.append(inlineMenu({ key: `row:${row.id}`, triggerId: trigger.id, className: "inline-row-menu", items, ui, render }));
+    wrap.append(menu);
     item.append(wrap);
   }
   return item;
@@ -320,7 +312,8 @@ function itemRow(row) {
 function onKey(event) {
   if (!snapshot) return;
   const target = event.target;
-  if (target instanceof Element && target.closest("input, textarea, select, button, a, [contenteditable=true]")) return;
+  if (target instanceof Element && target.closest("input, textarea, select, [contenteditable=true]")) return;
+  if (target instanceof Element && target.closest("button, a") && (event.key === "Enter" || event.key === " " || event.key === "Spacebar")) return;
   const all = visibleRows();
   const rows = all.filter((row) => row.kind !== "other");
   if (!rows.length) return;
@@ -352,7 +345,6 @@ function onKey(event) {
   }
 }
 
-root.tabIndex = 0;
 root.addEventListener("keydown", onKey);
 root.addEventListener("pointerenter", () => {
   if (!snapshot) return;

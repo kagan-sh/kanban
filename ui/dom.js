@@ -149,10 +149,9 @@ export function inlineMenu({ key, items, ui, render, triggerId, className = "" }
  * @param {object} options
  */
 export function menuControl(options) {
-  const { key, id, label, title, ariaLabel, items, ui, render, className = "" } = options;
+  const { key, id, label, title, ariaLabel, items, ui, render, className = "", menuClassName = "", trigger: existing } = options;
   const open = ui.menu === key;
-  const anchor = el("div", "menu-anchor");
-  const trigger = el("button", `kagan-button menu-trigger ${className}`.trim());
+  const trigger = existing ?? el("button", `kagan-button menu-trigger ${className}`.trim());
   trigger.type = "button";
   if (id) trigger.id = id;
   trigger.textContent = label;
@@ -182,8 +181,9 @@ export function menuControl(options) {
       render();
     }
   });
-  anchor.append(trigger);
-  if (open) anchor.append(inlineMenu({ key, items, ui, render, triggerId: id }));
+  const anchor = el("div", "menu-anchor");
+  if (!existing) anchor.append(trigger);
+  if (open) anchor.append(inlineMenu({ key, items, ui, render, triggerId: id, className: menuClassName }));
   return anchor;
 }
 
