@@ -6,8 +6,7 @@ import { register } from "node:module";
 register(new URL("./test/support/kagan-loader.mjs", import.meta.url).href);
 const views = await import("./views.js");
 
-test("the panel facade still exports the two panels kagan.json names", () => {
-  assert.equal(typeof views.BoardPanel, "function");
+test("the panel facade still exports the sidebar panel kagan.json names", () => {
   assert.equal(typeof views.SidebarList, "function");
-  assert.equal(Object.getPrototypeOf(views.BoardPanel.prototype) !== null, true);
+  assert.equal(Object.getPrototypeOf(views.SidebarList.prototype) !== null, true);
 });

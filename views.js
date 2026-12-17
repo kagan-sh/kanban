@@ -1,4 +1,3 @@
 // @ts-check
-// The panels are split by area; kagan.json and main.js import them from here.
-export { BoardPanel } from "./board.js";
+// The sidebar list is still a native view until the list page lands.
 export { SidebarList } from "./sidebar.js";

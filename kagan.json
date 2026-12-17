@@ -33,7 +33,7 @@
   ],
   "ui": {
     "panels": [
-      { "id": "board", "title": "Board", "view": "BoardPanel", "placement": "center" },
+      { "id": "board", "title": "Board", "web": "ui/board.html", "placement": "center" },
       { "id": "list", "title": "Ticket list", "view": "SidebarList", "placement": "left", "replaces": "threads" }
     ]
   },
