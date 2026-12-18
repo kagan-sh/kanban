@@ -29,7 +29,7 @@
     "agentMoveToDone": { "type": "boolean", "title": "Agents can move to Done, delete a ticket, or archive another thread (archives every live thread)", "default": false }
   },
   "commands": [
-    { "id": "open-board", "title": "Kanban: open board", "key": "cmd-shift-k", "when": "always" },
+    { "id": "open-board", "title": "Kanban: open board", "key": "secondary-shift-u", "when": "always" },
     { "id": "open-ticket", "title": "Kanban: open this thread's ticket", "key": "cmd-i", "when": "thread" }
   ],
   "ui": {

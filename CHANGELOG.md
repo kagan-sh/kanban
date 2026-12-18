@@ -17,6 +17,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   native UI imports. Page `openUrl` actions now use the explicit `openUrl` power.
 
 ### Fixed
+- The board command's default key is `secondary-shift-u`, so it no longer clashes with
+  PreviousThreadNeedingYou on macOS.
 - Sidebar rows keep a distinct mark for each bundled agent, expose listitem and button semantics
   with named Focus/Board/fold controls, and status marks name the thread state in words.
 - Disabled Save, Submit thread and comment controls say why on screen, and placeholders use the
