@@ -286,6 +286,20 @@ body {
   background: var(--accent);
 }
 
+.needs-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--needs);
+}
+
+.ended-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1px solid var(--muted);
+}
+
 .row-expand {
   height: auto;
   padding: 0 4px;

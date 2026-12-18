@@ -332,6 +332,29 @@ test("list row menu offers Unpin for a pinned row", async (t) => {
   assert.equal(actions.at(-1)?.payload.pinned, false);
 });
 
+test("list marks come from host indicators and New opens a thread for the project", async (t) => {
+  const extra = [
+    thread("thr_needs", "prj_1", { title: "Needs", indicator: "needs", indicatorLabel: "needs you", updatedAt: 3 }),
+    thread("thr_failed", "prj_1", { title: "Failed", indicator: "failed", indicatorLabel: "failed", updatedAt: 4 }),
+    thread("thr_idle", "prj_1", { title: "Idle", indicator: "idle", indicatorLabel: "idle", updatedAt: 5 }),
+  ];
+  const { document, actions } = await mountList(t, listState({ extraThreads: extra }));
+  const needs = document.getElementById("row:thr_needs")?.querySelector('[role="img"]');
+  assert.equal(needs?.getAttribute("aria-label"), "needs you");
+  assert.ok(needs?.querySelector(".needs-dot"));
+  const failed = document.getElementById("row:thr_failed")?.querySelector('[role="img"]');
+  assert.equal(failed?.getAttribute("aria-label"), "failed");
+  assert.ok(failed?.querySelector(".failed-bang"));
+  assert.equal(document.getElementById("row:thr_idle")?.querySelector('[role="img"]'), null);
+
+  const button = document.getElementById("new:prj_1");
+  assert.equal(button?.getAttribute("aria-label"), "New thread in One");
+  button?.click();
+  await flush();
+  assert.equal(actions.at(-1)?.name, "newThread");
+  assert.deepEqual(actions.at(-1)?.payload, { projectId: "prj_1" });
+});
+
 test("list rows expose accessible names, listitems and distinct agent marks", async (t) => {
   const agents = ["claude", "codex", "gemini", "copilot", "opencode", "cursor-agent", "kimi"];
   const extra = agents.map((agent, index) => thread(`thr_a${index}`, "prj_1", { title: `Agent ${agent}`, agent, updatedAt: 2 }));

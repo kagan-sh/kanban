@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  attention,
   canNest, commentWhen, descriptionPreview, dropOnCard, dropOnColumn, dropOnLoose, failInterruptedHandoff,
   moveWarning, needsYou, pendingMoveControls, planHandoff, planMove,
   resolveHandoffOptions, threadStartupInput,
@@ -250,6 +251,17 @@ test("a link says why it is refused, and a cycle is not a link", () => {
   assert.equal(canBlock([cyclic, part], "tkt_2", "tkt_1"), false);
   assert.equal(canBlock([epic, part], "tkt_2", "tkt_1"), true);
   assert.equal(canNest([epic, part], "tkt_2", "tkt_1"), true);
+});
+
+test("host-resolved thread indicators decide attention", () => {
+  assert.equal(attention({ status: "idle", indicator: "needs" }), "Needs you");
+  assert.equal(attention({ status: "idle", indicator: "failed" }), "Failed");
+  assert.equal(attention({ status: "idle", indicator: "unread" }), "New reply");
+  assert.equal(attention({ status: "idle", indicator: "working" }), null);
+  assert.equal(attention({ status: "idle", indicator: "ended" }), null);
+  assert.equal(attention({ status: "error", indicator: "failed" }), "Failed");
+  assert.equal(attention({ status: "error" }), "Failed");
+  assert.equal(attention({ status: "idle", lastReadAt: 0, latestAttentionAt: 2 }), "New reply");
 });
 
 test("the sidebar lists a Backlog ticket only once a live thread works on it", () => {

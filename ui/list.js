@@ -155,6 +155,14 @@ function projectRow(row) {
   focus.setAttribute("aria-pressed", String(ui.onlyNeeds));
   node.append(focus);
   node.append(textButton({
+    id: `new:${row.id}`,
+    label: "+ New",
+    ariaLabel: `New thread in ${row.project.name}`,
+    className: "header-action",
+    title: "Start a new thread in this project",
+    onClick: () => void sendAction("newThread", { projectId: row.project.id }),
+  }));
+  node.append(textButton({
     id: `board:${row.id}`,
     label: "Board",
     ariaLabel: `Open ${row.project.name} board`,
@@ -203,12 +211,25 @@ function leadMark(row, ticket) {
   return box;
 }
 
+const INDICATOR_MARK = {
+  needs: "needs-dot",
+  failed: "failed-bang",
+  working: "spinner",
+  ended: "ended-dot",
+  unread: "unread-dot",
+};
+
 /** @param {any} thread */
 function statusMark(thread) {
   if (!thread) return null;
   const box = el("span", "trailing");
   let label = "";
-  if (thread.status === "starting" || snapshot.busyIds.includes(thread.id)) {
+  if (typeof thread.indicator === "string") {
+    const mark = INDICATOR_MARK[/** @type {keyof typeof INDICATOR_MARK} */ (thread.indicator)];
+    if (!mark) return null;
+    box.append(el("span", mark, mark === "failed-bang" ? "!" : undefined));
+    label = thread.indicatorLabel || thread.indicator;
+  } else if (thread.status === "starting" || snapshot.busyIds.includes(thread.id)) {
     box.append(el("span", "spinner"));
     label = statusWord(thread.status === "starting" ? "starting" : "active");
   } else if (thread.status === "error") {

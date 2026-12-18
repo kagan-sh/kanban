@@ -99,6 +99,11 @@ async function handleListAction(message) {
         if (payload.threadId) await host.openThread(String(payload.threadId));
         else await openBoardLink(payload);
       });
+    case "newThread":
+      return listAct(async () => {
+        const projectId = typeof payload.projectId === "string" && payload.projectId ? payload.projectId : undefined;
+        await host.openNewThread(projectId ? { projectId } : undefined);
+      });
     case "rowAction":
       return listAct(async () => {
         if (payload.action === "pin") {

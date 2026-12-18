@@ -14,3 +14,20 @@ test('manifest command keys are unique and open-board uses secondary-shift-u', a
   assert.equal(board?.key, 'secondary-shift-u');
   assert.ok(!keys.includes('cmd-shift-k'));
 });
+
+test('manifest panels and commands carry safe monochrome SVG icons', async () => {
+  const manifest = JSON.parse(await readFile(new URL('./kagan.json', import.meta.url), 'utf8'));
+  assert.equal(manifest.kagan, '>=0.27.0');
+  const icons = new Set([
+    manifest.icon,
+    ...manifest.commands.map((command) => command.icon),
+    ...manifest.ui.panels.map((panel) => panel.icon),
+  ]);
+  for (const rel of icons) {
+    assert.match(rel, /^icons\/[a-z-]+\.svg$/);
+    const svg = await readFile(new URL(`./${rel}`, import.meta.url), 'utf8');
+    assert.ok(Buffer.byteLength(svg) <= 4096, `${rel} is under 4 KiB`);
+    assert.match(svg, /^<svg\b[^>]*\bcurrentColor\b/);
+    assert.doesNotMatch(svg, /<script|<foreignObject|\bon\w+\s*=|(?:href|src)\s*=\s*["'](?:https?:|\/\/)/i);
+  }
+});
