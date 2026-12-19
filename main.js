@@ -1,13 +1,12 @@
 // @ts-check
-import { View } from "gpui-kit";
 import { next, reply, fail } from "kagan/jobs";
-import { context, openPanel, log } from "kagan/host";
+import { context, log, openPanel } from "kagan/host";
 import * as threads from "kagan/threads";
 import { cli } from "./cli.js";
 import * as store from "./store.js";
 import * as handoff from "./handoff.js";
 import * as busy from "./busy.js";
-export { BoardPanel, SidebarList } from "./views.js";
+import { handlePageJob, startWeb } from "./web.js";
 
 /** A thread a ticket's thread started joins that ticket, unless it is already on another. */
 export async function joinParentTicket(threadId) {
@@ -23,68 +22,102 @@ export async function joinParentTicket(threadId) {
   });
 }
 
-export default class Plugin extends View {
-  init(_props, cx) {
-    this.jobs = cx.spawn(async () => {
-      try {
-        await store.ready();
-        await handoff.expireHandoffs(true);
-        await busy.seed(threads.sidebar().threads.filter(t => t.status === "active"));
-        store.touch();
-      } catch (error) {
-        // ready() is retryable; each job will surface the real error until the cause clears.
-        log("error", `Kanban database: ${error}`);
-      }
-      for (;;) {
-        const job = await next();
-        if (job.kind === "event") {
-          reply(job.id, null);
-          cx.spawn(async () => {
-            try {
-              busy.record(job.type, job.threadId);
-              if (job.type === "thread.deleted") await store.detach(job.threadId);
-              if (job.type === "thread.waiting") { await handoff.collectHandoff(job.threadId); await handoff.expireHandoffs(); }
-              if (job.type === "thread.idle") await handoff.expireHandoffs();
-              if (job.type === "thread.created") await joinParentTicket(job.threadId);
-              store.touch();
-            } catch (error) {
-              log("error", String(error));
-            }
-          });
-        } else {
-          cx.spawn(async () => {
-            try {
-              if (job.kind === "cli") {
-                reply(job.id, await cli(job));
-                return;
-              }
-              if (job.kind === "command") {
-                // Reply before openPanel so the command never hits the 10s job timeout
-                // and never wedges later CLI jobs.
-                const threadId = typeof job.threadId === "string" ? job.threadId : null;
-                const projectId = typeof job.projectId === "string" ? job.projectId : null;
-                reply(job.id, null);
-                const t = job.command === "open-ticket" && threadId
-                  ? await store.ticketOfThread(threadId)
-                  : null;
-                await openPanel("board", {
-                  projectId: t?.projectId ?? projectId ?? context().projectId,
-                  ticketId: t?.id,
-                });
-                return;
-              }
-              throw new Error(`Unknown job ${job.kind}`);
-            } catch (error) {
-              log("error", String(error));
-              try { fail(job.id, String(error)); } catch (replyError) { log("debug", `Job ${job.id} was already replied to: ${replyError}`); }
-            }
-          });
-        }
-      }
-    });
-  }
+const errorText = (error) => error instanceof Error ? error.message : String(error);
 
-  render() {
-    return "";
+function settleReply(id, value) {
+  try {
+    reply(id, value);
+  } catch (error) {
+    log("debug", `Job ${id} was already replied to: ${error}`);
   }
 }
+
+function settleFail(id, message) {
+  try {
+    fail(id, message);
+  } catch (error) {
+    log("debug", `Job ${id} was already replied to: ${error}`);
+  }
+}
+
+async function handleEvent(job) {
+  try {
+    busy.record(job.type, job.threadId);
+    if (job.type === "thread.deleted") await store.detach(job.threadId);
+    if (job.type === "thread.waiting") {
+      await handoff.collectHandoff(job.threadId);
+      await handoff.expireHandoffs();
+    }
+    if (job.type === "thread.idle") await handoff.expireHandoffs();
+    if (job.type === "thread.created") await joinParentTicket(job.threadId);
+    store.touch();
+  } catch (error) {
+    log("error", String(error));
+  }
+}
+
+async function handleCommand(job) {
+  try {
+    const threadId = typeof job.threadId === "string" ? job.threadId : null;
+    const projectId = typeof job.projectId === "string" ? job.projectId : null;
+    const ticket = job.command === "open-ticket" && threadId ? await store.ticketOfThread(threadId) : null;
+    await openPanel("board", {
+      projectId: ticket?.projectId ?? projectId ?? context().projectId,
+      ticketId: ticket?.id,
+    });
+  } catch (error) {
+    log("error", String(error));
+  }
+}
+
+async function handleJob(job) {
+  if (job.kind === "event") {
+    settleReply(job.id, null);
+    void handleEvent(job);
+    return;
+  }
+  if (job.kind === "command") {
+    // Reply before openPanel so the command never hits the 10s job timeout.
+    settleReply(job.id, null);
+    await handleCommand(job);
+    return;
+  }
+  if (job.kind === "cli") {
+    settleReply(job.id, await cli(job));
+    return;
+  }
+  if (job.kind === "page") {
+    settleReply(job.id, await handlePageJob(job));
+    return;
+  }
+  throw new Error(`Unknown job ${job.kind}`);
+}
+
+async function run() {
+  try {
+    await store.ready();
+    await handoff.expireHandoffs(true);
+    const sidebar = threads.sidebar();
+    await busy.seed(sidebar.threads.filter((thread) => thread.status === "active"));
+    store.touch();
+  } catch (error) {
+    // ready() is retryable; each job will surface the real error until the cause clears.
+    log("error", `Kanban database: ${error}`);
+  }
+  startWeb();
+  for (;;) {
+    let job;
+    try {
+      job = await next();
+    } catch (error) {
+      log("info", `Job loop stopped: ${error}`);
+      return;
+    }
+    void handleJob(job).catch((error) => {
+      log("error", String(error));
+      settleFail(job.id, errorText(error));
+    });
+  }
+}
+
+void run().catch((error) => log("error", String(error)));

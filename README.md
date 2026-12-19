@@ -22,15 +22,18 @@ status of its threads.
 
 ## Install
 
+Needs kagan 0.27.0 or later.
+
 ```sh
 kg plugin install git:https://github.com/kagan-sh/kanban@main
 ```
 
 Approve the powers on the install screen. Open **Board** on the rail. On macOS, press
-Command-Shift-K. On Windows and Linux, press Control-Shift-K. Click **New ticket**. Type a title.
+Command-Shift-U. On Windows and Linux, press Control-Shift-U. Click **New ticket**. Type a title.
 Press Enter.
 
-The plugin asks for the `gh` and `git` powers, and the `threads`, `database` and `process` areas.
+The plugin asks for the `gh` and `git` powers, the `threads`, `database` and `process` areas, and
+the `openUrl` power (opens links in your browser).
 [SECURITY.md](SECURITY.md) says what they reach.
 
 ## Usage

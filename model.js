@@ -17,6 +17,12 @@ export function text(value, name, max = 200) {
 }
 
 export function attention(thread) {
+  if (thread.indicator) {
+    if (thread.indicator === "needs") return "Needs you";
+    if (thread.indicator === "failed") return "Failed";
+    if (thread.indicator === "unread") return "New reply";
+    return null;
+  }
   if (thread.status === "error") return "Failed";
   if ((thread.lastReadAt ?? 0) < thread.latestAttentionAt) return "New reply";
   return null;
